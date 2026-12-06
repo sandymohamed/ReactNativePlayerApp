@@ -29,7 +29,7 @@ import { useTVEventHandler } from '../hooks/useTVEventHandler';
 import { useLandscapeLayout } from '../utils/layout';
 
 type HomeScreenNavigationProp = NativeStackNavigationProp<
-  RootStackParamList,
+  Pick<RootStackParamList, 'Main'> & { Home: undefined },
   'Home'
 >;
 
@@ -61,8 +61,6 @@ const DEF_MAC = 'b8:b4:09:45:24:f6';
 const DEF_VERSION = '1.0.2';
 const DEF_TYPE = 1;
 
-// const LOGIN_URL = 'https://api.uiplayer.com/api/apps/devices/login';
-// const LOGIN_URL = 'http://192.168.1.19:5000/api/apps/devices/login';
 
 const DEVICE_IDENTITY_KEY = '@iptv/device_identity_v1';
 const LOGIN_CACHE_PREFIX = '@iptv/device_login_v1:';
@@ -367,45 +365,6 @@ const HomeScreen: React.FC = () => {
       setDeviceInfoShow('-2');
 
       try {
-        // const response = await fetch(LOGIN_URL, {
-        //   method: 'POST',
-        //   headers: {
-        //     'Content-Type': 'application/json',
-        //   },
-        //   body: JSON.stringify({
-        //     mac: identifier,
-        //     password: getPassword(identifier),
-        //     type: String(type),
-        //     version,
-        //   }),
-        // });
-
-        // console.log('ressss', response);
-        // if (!response.ok) {
-        //   throw new Error(`Login request failed with HTTP ${response.status}.`);
-        // }
-
-        // const data: LoginModel = await response.json();
-        // console.log('data:', data);
-        // if (typeof data.status !== 'number') {
-        //   throw new Error('The login API returned an unexpected response.');
-        // }
-
-        // data.playlist?.map(i => (i.allowed_output_formats = ['m3u']));
-        // console.log(
-        //   'Login response received for device identifier type:',
-        //   identifierType,
-        //   data,
-        // );
-
-        // if (data.status === -1) {
-        //   const cacheKey = getLoginCacheKey(identifierType, identifier);
-
-        //   await AsyncStorage.removeItem(cacheKey);
-        //   applyLoginData(data);
-        //   return;
-        // }
-
         const data: LoginModel = {
           id: 1,
           mac: 'b8:b4:09:45:24:f6',

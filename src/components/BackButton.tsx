@@ -1,49 +1,51 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
 import React from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { colors } from '../theme/colors';
-import { typography } from '../theme/typography';
-import { borderRadius, spacing } from '../theme/spacing';
+import { colors, typography, spacing, borderRadius } from '../theme';
 
 interface BackButtonProps {
   onPress?: () => void;
+  compact?: boolean;
 }
 
-const BackButton = ({ onPress }: BackButtonProps) => {
+export default function BackButton({ onPress, compact }: BackButtonProps) {
   const navigation = useNavigation();
-
   return (
     <Pressable
-      focusable={true}
+      focusable
+      accessibilityRole="button"
+      accessibilityLabel="Back"
       onPress={onPress ?? (() => navigation.goBack())}
-      style={({ focused }) => ({
-        borderWidth: focused ? 2 : 0,
-        borderColor: colors.focusRing,
-        marginRight: spacing.sm,
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: spacing.sm,
-        paddingHorizontal: spacing.md,
-        borderRadius: borderRadius.md,
-        backgroundColor: colors.backgroundCard,
-      })}
-    >
-      <Text style={styles.backArrow}>←</Text>
-      <Text style={styles.backLabel}>Back</Text>
+      style={({ focused, pressed }) => [
+        styles.button,
+        compact && styles.compact,
+        (focused || pressed) && styles.active,
+      ]}>
+      <Text style={styles.arrow}>‹</Text>
+      {!compact && <Text style={styles.label}>Back</Text>}
     </Pressable>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  backArrow: {
-    fontSize: 20,
-    color: colors.text,
-    marginRight: spacing.xs,
+  button: {
+    minHeight: 44,
+    borderWidth: 2,
+    borderColor: colors.borderLight,
+    marginRight: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.round,
+    backgroundColor: colors.backgroundCard,
   },
-  backLabel: {
-    ...typography.button,
-    color: colors.text,
+  compact: { width: 44, paddingHorizontal: 0 },
+  active: {
+    borderColor: colors.primaryLight,
+    backgroundColor: colors.backgroundTertiary,
   },
+  arrow: { fontSize: 27, lineHeight: 30, color: colors.text },
+  label: { ...typography.button, color: colors.text },
 });
-
-export default BackButton;

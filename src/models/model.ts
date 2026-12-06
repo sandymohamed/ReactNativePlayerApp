@@ -1,6 +1,7 @@
 export interface LoginModel {
   id: number;
-  mac: string;
+  mac: string | null;
+  android_id?: string;
   password: string;
   startPackage: string;
   ExipiredAt: string;
@@ -23,6 +24,8 @@ export interface City {
 }
 
 export interface Playlist {
+  standalone?: StandalonePlaylist;
+  source_format?: StandalonePlaylistType | null;
   id: number;
   profile_name: string;
   xml_epg: string;
@@ -151,4 +154,26 @@ export interface Episode {
     rating?: string;
     duration?: string;
   };
+}
+
+
+
+export type StandalonePlaylistType = 'xtream' | 'm3u';
+
+export interface StandalonePlaylist {
+  id: string;
+  name: string;
+  type: StandalonePlaylistType;
+
+  // Xtream Codes
+  host?: string;
+  username?: string;
+  password?: string;
+
+  // M3U
+  m3uUrl?: string;
+
+  createdAt: number;
+  updatedAt: number;
+  isActive: boolean;
 }

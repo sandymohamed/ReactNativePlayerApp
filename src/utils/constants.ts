@@ -1,11 +1,17 @@
+import { withRequestTimeout } from './requestTimeout';
+import { apiUrl } from '../config/GlobalVariables';
+import { loadProviderIdentity } from '../services/providerLogin';
+// src/utils/constants.ts
 import type { Playlist } from '../models/model';
+import {playlistSource} from '../services/playlistSource';
+import { buildXtreamPlaybackUrl } from '../services/xtreamService';
+import {
+  updateStandaloneActivity,
+  type ContentType,
+} from './standaloneActivityStorage';
 
-/**
- * Override player API base URL when the login API returns the wrong host.
- * Set to a non‑empty string (e.g. 'https://masterioltd.com') to force this domain;
- * set to '' to use profile.host from the API.
- */
-export const PLAYER_HOST_OVERRIDE = 'https://masterioltd.com';
+const contentType = (type: string): ContentType =>
+  type === 'live' || type === 'movie' ? type : 'series';
 
 /** Parse query string without URLSearchParams (Hermes doesn't implement .get). */
 function parseQueryString(query: string): Record<string, string> {
@@ -74,16 +80,15 @@ export function generateurl(action: string, playlist: Playlist): string {
     url =
       profile.host +
       '/player_api.php?username=' +
-      profile.username +
+      encodeURIComponent(profile.username) +
       '&password=' +
-      profile.password;
+      encodeURIComponent(profile.password);
     if (action !== '') {
       url += '&action=' + action;
     }
   } else {
-    url = profile.host;;
+    url = profile.host;
   }
-  console.log("URL:", url)
   return url;
 }
 
@@ -93,6 +98,15 @@ export function generateurlplayer(
   ext: string,
   playlist: Playlist,
 ): string {
+  const standalone = playlistSource(playlist);
+  if (standalone?.type === 'm3u') return streamid;
+  if (standalone)
+    return buildXtreamPlaybackUrl(
+      standalone,
+      type as 'live' | 'movie' | 'series',
+      streamid,
+      ext,
+    );
   let profile = getetprofile(playlist);
 
   var url =
@@ -137,81 +151,92 @@ export function getetprofile(profile: Playlist) {
     prof.host = host;
   }
 
-  console.log('prof.host', prof.host);
-  if (!prof.host) {
-    if (PLAYER_HOST_OVERRIDE && PLAYER_HOST_OVERRIDE.trim()) {
-      let override = PLAYER_HOST_OVERRIDE.trim();
-      if (override.endsWith('/')) override = override.slice(0, -1);
-      prof.host = override;
-    }
-  }
   return prof;
 }
 
-export async function deleterow(
-  streamid: string,
-  type: string,
+type ProviderActivityResult = { data?: unknown; success?: boolean };
+
+async function requestProviderActivity(
+  endpoint: string,
   profile: Playlist,
-): Promise<void> {
-  var myHeaders = new Headers();
-  myHeaders.append('Content-Type', 'application/json');
-
-  var raw = JSON.stringify({
-    type: type,
-    streamid: streamid,
-    profileid: profile.id,
+  payload: object = {},
+): Promise<ProviderActivityResult> {
+  const { androidId, type } = await loadProviderIdentity();
+  if (!androidId) throw new Error('Android ID is unavailable.');
+  return withRequestTimeout(async signal => {
+    const response = await fetch(apiUrl('/api/v2/' + endpoint), {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...payload,
+        android_id: androidId,
+        device_type: type,
+        profileid: profile.id,
+      }),
+    });
+    if (!response.ok)
+      throw new Error(
+        `Provider activity request failed (HTTP ${response.status}).`,
+      );
+    return response.json();
   });
-
-  var requestOptions: RequestInit = {
-    method: 'POST',
-    headers: myHeaders,
-    body: raw,
-  };
-
-  // 'http://192.168.1.16:5000/api/v2/favorites/createDelete',
-  //   requestOptions,
-  // )
-
-  fetch(
-    'https://api.uiplayer.com/api/v2/favorites/createDelete',
-    requestOptions,
-  )
-    .then(response => response.text())
-    .then(result => console.log(result))
-    .catch(error => console.log('error', error));
 }
 
-export async function insertData(
+let pendingProviderActivity = Promise.resolve();
+
+function writeProviderActivity(
+  endpoint: string,
+  profile: Playlist,
+  payload: object,
+): Promise<void> {
+  pendingProviderActivity = pendingProviderActivity
+    .then(async () => {
+      const result = await requestProviderActivity(endpoint, profile, payload);
+      if (result.success !== true)
+        throw new Error('Unexpected provider activity response.');
+    })
+    .catch(error => {
+      console.warn('[Provider activity] Could not save update:', error.message);
+    });
+  return pendingProviderActivity;
+}
+
+async function changeFavorite(
+  streamid: string,
+  type: string,
+  profile: Playlist,
+  enabled: boolean,
+): Promise<void> {
+  await (profile.standalone
+    ? updateStandaloneActivity(
+        profile.standalone.id,
+        'favorites',
+        contentType(type),
+        streamid,
+        enabled,
+      )
+    : writeProviderActivity('favorites/createDelete', profile, {
+        type,
+        streamid,
+        enabled,
+      }));
+}
+
+export function deleterow(
   streamid: string,
   type: string,
   profile: Playlist,
 ): Promise<void> {
-  var myHeaders = new Headers();
-  myHeaders.append('Content-Type', 'application/json');
+  return changeFavorite(streamid, type, profile, false);
+}
 
-  var raw = JSON.stringify({
-    type: type,
-    streamid: streamid,
-    profileid: profile.id,
-  });
-
-  var requestOptions: RequestInit = {
-    method: 'POST',
-    headers: myHeaders,
-    body: raw,
-  };
-
-  // fetch(
-  //   'http://192.168.1.16:5000/api/v2/favorites/createDelete',
-  //   requestOptions,
-  // )
-  fetch(
-    'https://api.uiplayer.com/api/v2/favorites/createDelete',
-    requestOptions,
-  )
-    .then(response => response.text())
-    .then(result => console.log(result))
-    .catch(error => console.log('error', error));
+export function insertData(
+  streamid: string,
+  type: string,
+  profile: Playlist,
+): Promise<void> {
+  return changeFavorite(streamid, type, profile, true);
 }
 
 export async function insertDatarecent(
@@ -219,82 +244,41 @@ export async function insertDatarecent(
   type: string,
   profile: Playlist,
 ): Promise<void> {
-  var myHeaders = new Headers();
-  myHeaders.append('Content-Type', 'application/json');
-
-  var raw = JSON.stringify({
-    streamid: streamid,
-    type: type,
-    profileid: profile.id,
-  });
-
-  console.log('raw:', raw);
-
-  var requestOptions: RequestInit = {
-    method: 'POST',
-    headers: myHeaders,
-    body: raw,
-  };
-
-  fetch(
-    'https://api.uiplayer.com/api/v2/recents/insertDatarecent',
-    // 'http://192.168.1.16:5000/api/v2/recents/insertDatarecent',
-    requestOptions,
-  )
-    .then(response => response.text())
-    .then(result => console.log(result))
-    .catch(error => console.log('error', error));
+  await (profile.standalone
+    ? updateStandaloneActivity(
+        profile.standalone.id,
+        'recents',
+        contentType(type),
+        streamid,
+        true,
+      )
+    : writeProviderActivity('recents/insertDatarecent', profile, {
+        type,
+        streamid,
+      }));
 }
 
-export function selectall(type: string, profile: Playlist): Promise<any[]> {
-  return new Promise(function (resolve) {
-    var myHeaders = new Headers();
-    myHeaders.append('Content-Type', 'application/json');
-
-    var raw = JSON.stringify({
-      profileid: profile.id,
-      type: type,
-    });
-
-    var requestOptions: RequestInit = {
-      method: 'POST',
-      headers: myHeaders,
-      body: raw,
-    };
-
-    fetch(
-      'https://api.uiplayer.com/api/v2/favorites/selectall',
-      // 'http://192.168.1.16:5000/api/v2/favorites/selectall',
-      requestOptions,
-    )
-      .then(response => response.json())
-      .then(result => resolve(result.data))
-      .catch(error => resolve([]));
-  });
+async function readProviderActivity(
+  endpoint: string,
+  profile: Playlist,
+  payload?: object,
+): Promise<unknown> {
+  await pendingProviderActivity;
+  const result = await requestProviderActivity(endpoint, profile, payload);
+  if (!('data' in result))
+    throw new Error('Invalid provider activity response.');
+  return result.data;
 }
 
-export function selectrecentAll(profile: Playlist): Promise<any[]> {
-  return new Promise(function (resolve) {
-    var myHeaders = new Headers();
-    myHeaders.append('Content-Type', 'application/json');
+export function selectall(type: string, profile: Playlist): Promise<unknown> {
+  return readProviderActivity('favorites/selectall', profile, { type });
+}
 
-    var raw = JSON.stringify({
-      profileid: profile.id,
-    });
-
-    var requestOptions: RequestInit = {
-      method: 'POST',
-      headers: myHeaders,
-      body: raw,
-    };
-
-    fetch(
-      'https://api.uiplayer.com/api/v2/recents/selectrecentAll',
-      // 'http://192.168.1.16:5000/api/v2/recents/selectrecentAll',
-      requestOptions,
-    )
-      .then(response => response.json())
-      .then(result => resolve(result.data))
-      .catch(error => resolve([]));
-  });
+export async function selectrecentAll(profile: Playlist): Promise<{
+  live?: unknown;
+  movie?: unknown;
+  serie?: unknown;
+} | null> {
+  const data = await readProviderActivity('recents/selectrecentAll', profile);
+  return data && typeof data === 'object' ? data : null;
 }

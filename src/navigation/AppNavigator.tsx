@@ -1,29 +1,34 @@
 import React, { useCallback } from 'react';
-import { BackHandler, View } from 'react-native';
-import { NavigationContainer, useFocusEffect } from '@react-navigation/native';
-
+import { ActivityIndicator, BackHandler, View } from 'react-native';
+import {
+  NavigationContainer,
+  useFocusEffect,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
-import HomeScreen from '../screens/HomeScreen';
-import MainScreen from '../screens/MainScreen';
-import MoviesScreen from '../screens/MoviesScreen';
-import MovieDetailScreen from '../screens/MovieDetailScreen';
-import SeriesScreen from '../screens/SeriesScreen';
-import SerieDetailScreen from '../screens/SerieDetailScreen';
-import LiveScreen from '../screens/LiveScreen';
-import PlayerScreen from '../screens/PlayerScreen';
-import SearchScreen from '../screens/SearchScreen';
-import FavoriteScreen from '../screens/FavoriteScreen';
-import RecentScreen from '../screens/RecentScreen';
-import SettingsScreen from '../screens/SettingsScreen';
-import CategoryScreen from '../screens/CategoryScreen';
-import SeasonScreen from '../screens/SeasonScreen';
-import { SerieInfo } from '../models/model';
+import MainScreen from '../screens/Main/MainScreen';
+import MoviesScreen from '../screens/Movies/MoviesScreen';
+import MovieDetailScreen from '../screens/Movies/MovieDetailScreen';
+import SeriesScreen from '../screens/Series/SeriesScreen';
+import SerieDetailScreen from '../screens/Series/SerieDetailScreen';
+import LiveScreen from '../screens/Live/LiveScreen';
+import PlayerScreen from '../screens/Player/PlayerScreen';
+import SeasonScreen from '../screens/Series/SeasonScreen';
+import SearchScreen from '../screens/Search/SearchScreen';
+import FavoriteScreen from '../screens/Favorites/FavoriteScreen';
+import RecentScreen from '../screens/Recent/RecentScreen';
+import SettingsScreen from '../screens/Settings/SettingsScreen';
+import PlaylistManagerScreen from '../screens/Playlists/PlaylistManagerScreen';
+import AddPlaylistScreen from '../screens/Playlists/AddPlaylistScreen';
+import EditPlaylistScreen from '../screens/Playlists/EditPlaylistScreen';
+import DeviceInfoScreen from '../screens/DeviceInfo/DeviceInfoScreen';
+
+import type { SerieInfo, StandalonePlaylist } from '../models/model';
 import { useGlobalContext } from '../context/GlobalContext';
-import { Text } from 'react-native-svg';
+import { colors } from '../theme';
+import { playlistKey } from '../services/playlistCatalog';
 
 export type RootStackParamList = {
-  Home: undefined;
   Main: undefined;
   Movies: { categoryId?: string };
   MovieDetail: { movie: any };
@@ -41,64 +46,25 @@ export type RootStackParamList = {
   Favorite: undefined;
   Recent: undefined;
   Settings: undefined;
-  Category: { type: 'live' | 'movie' | 'serie'; categoryId: string };
+  DeviceInfo: undefined;
   Season: {
     serie: SerieInfo;
     season: { season_number: number; id: string };
     seriesId: string;
   };
+  PlaylistManager: undefined;
+  AddPlaylist: undefined;
+  EditPlaylist: { playlist: StandalonePlaylist };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-
-// const HomeScreenWithBackBlock = () => {
-//   useFocusEffect(
-//     useCallback(() => {
-//       const subscription = BackHandler.addEventListener(
-//         'hardwareBackPress',
-//         () => true,
-//       );
-
-//       console.log( 'hardwareBackPress')
-//       return () => subscription.remove();
-//     }, []),
-//   );
-
-//   return <HomeScreen />;
-// };
-
-const HomeScreenWithBackBlock = () => {
-  useFocusEffect(
-    useCallback(() => {
-      console.log('[BACK TEST] Home screen focused');
-
-      const subscription = BackHandler.addEventListener(
-        'hardwareBackPress',
-        () => {
-          console.log('[BACK TEST] Back event received on Home');
-          return true;
-        },
-      );
-
-      return () => {
-        console.log('[BACK TEST] Home screen blurred');
-        subscription.remove();
-      };
-    }, []),
-  );
-
-  return <HomeScreen />;
-};
 
 const MainScreenWithBackBlock = () => {
   useFocusEffect(
     useCallback(() => {
       const subscription = BackHandler.addEventListener(
         'hardwareBackPress',
-        () => {
-          console.log('Back pressed on Main - blocked');
-          return true;
-        },
+        () => true,
       );
 
       return () => subscription.remove();
@@ -109,44 +75,111 @@ const MainScreenWithBackBlock = () => {
 };
 
 const AppNavigator = () => {
-  const { isAppReady, hasCachedData, profile } = useGlobalContext();
+  const { isAppReady, profile, access } = useGlobalContext();
 
   if (!isAppReady) {
     return (
-      <View><Text>SplashScreen</Text></View>
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          backgroundColor: colors.background,
+        }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
     );
   }
 
+  const hasAccess = access?.hasAccess === true;
+
   return (
     <NavigationContainer>
-      {/* <Stack.Navigator
-        initialRouteName="Home" 
-        screenOptions={{
-          headerShown: false,
-          animation: 'slide_from_right',
-        }}> */}
       <Stack.Navigator
-        key={profile && hasCachedData ? 'main' : 'home'}
-        initialRouteName={profile && hasCachedData ? 'Main' : 'Home'}
+        key={hasAccess ? 'unlocked' : 'locked'}
+        initialRouteName={hasAccess ? 'Main' : 'DeviceInfo'}
         screenOptions={{
           headerShown: false,
           animation: 'slide_from_right',
         }}>
-        <Stack.Screen name="Home" component={HomeScreenWithBackBlock} />
-        {/* <Stack.Screen name="Main" component={MainScreen} /> */}
-        <Stack.Screen name="Main" component={MainScreenWithBackBlock} />
-        <Stack.Screen name="Movies" component={MoviesScreen} />
-        <Stack.Screen name="MovieDetail" component={MovieDetailScreen} />
-        <Stack.Screen name="Series" component={SeriesScreen} />
-        <Stack.Screen name="SerieDetail" component={SerieDetailScreen} />
-        <Stack.Screen name="Live" component={LiveScreen} />
-        <Stack.Screen name="Player" component={PlayerScreen} />
-        <Stack.Screen name="Search" component={SearchScreen} />
-        <Stack.Screen name="Favorite" component={FavoriteScreen} />
-        <Stack.Screen name="Recent" component={RecentScreen} />
-        <Stack.Screen name="Settings" component={SettingsScreen} />
-        <Stack.Screen name="Category" component={CategoryScreen} />
-        <Stack.Screen name="Season" component={SeasonScreen} />
+        {!hasAccess ? (
+          <Stack.Screen
+            name="DeviceInfo"
+            component={DeviceInfoScreen}
+          />
+        ) : (
+          <>
+            <Stack.Screen
+              name="Main"
+              component={MainScreenWithBackBlock}
+            />
+            <Stack.Screen
+              name="DeviceInfo"
+              component={DeviceInfoScreen}
+            />
+            <Stack.Screen
+              name="PlaylistManager"
+              component={PlaylistManagerScreen}
+            />
+            <Stack.Screen
+              name="AddPlaylist"
+              component={AddPlaylistScreen}
+            />
+            <Stack.Screen
+              name="EditPlaylist"
+              component={EditPlaylistScreen}
+            />
+            <Stack.Screen
+              name="Settings"
+              component={SettingsScreen}
+            />
+
+            {profile && (
+              <Stack.Group
+                navigationKey={playlistKey(profile)}>
+                <Stack.Screen
+                  name="Movies"
+                  component={MoviesScreen}
+                />
+                <Stack.Screen
+                  name="MovieDetail"
+                  component={MovieDetailScreen}
+                />
+                <Stack.Screen
+                  name="Series"
+                  component={SeriesScreen}
+                />
+                <Stack.Screen
+                  name="SerieDetail"
+                  component={SerieDetailScreen}
+                />
+                <Stack.Screen
+                  name="Live"
+                  component={LiveScreen}
+                />
+                <Stack.Screen
+                  name="Player"
+                  component={PlayerScreen}
+                />
+                <Stack.Screen
+                  name="Search"
+                  component={SearchScreen}
+                />
+                <Stack.Screen
+                  name="Favorite"
+                  component={FavoriteScreen}
+                />
+                <Stack.Screen
+                  name="Recent"
+                  component={RecentScreen}
+                />
+                <Stack.Screen
+                  name="Season"
+                  component={SeasonScreen}
+                />
+              </Stack.Group>
+            )}
+          </>
+        )}
       </Stack.Navigator>
     </NavigationContainer>
   );

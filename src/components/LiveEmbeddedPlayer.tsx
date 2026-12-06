@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 
 import {
   View,
@@ -6,18 +6,23 @@ import {
   StyleSheet,
   ActivityIndicator,
   Pressable,
+  Platform,
 } from 'react-native';
 
 import Video from 'react-native-video';
+import Svg, { Path } from 'react-native-svg';
 
 import { Stream, Playlist } from '../models/model';
-import { generateurlplayer } from '../utils/constants';
+import { generateurlplayer, insertDatarecent } from '../utils/constants';
 
 import { colors } from '../theme/colors';
 import { spacing, borderRadius } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
+import { useGlobalContext } from '../context/GlobalContext';
 import { useTVEventHandler } from '../hooks/useTVEventHandler';
+
+const DOUBLE_TAP_MS = 300;
 
 interface Props {
   channel: Stream | null;
@@ -36,19 +41,27 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
   isFavorite = false,
   onToggleFavorite,
 }) => {
+  const { access, listLiveRecent, changeListLiveRecent } = useGlobalContext();
+  const isMobile = !Platform.isTV;
+  const isCompact = isMobile && !isFullscreen;
+  const lastVideoTap = useRef<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [loading, setLoading] = useState(false);
   const [buffering, setBuffering] = useState(false);
   const [error, setError] = useState(false);
-  const [focusedControl, setFocusedControl] = useState<string | null>(null);
 
   const videoUrl = useMemo(() => {
-    if (!channel || !profile) {
+    if (!access?.hasAccess || !channel || !profile) {
       return null;
     }
 
     return generateurlplayer('live', channel.stream_id, 'm3u8', profile);
-  }, [channel, profile]);
+  }, [access?.hasAccess, channel, profile]);
+
+  const videoSource = useMemo(() => ({
+    uri: videoUrl ?? '',
+    ...(/\.m3u8(?:[?#]|$)/i.test(videoUrl ?? '') ? { type: 'm3u8' } : {}),
+  }), [videoUrl]);
 
   useEffect(() => {
     setPaused(false);
@@ -56,6 +69,10 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
     setBuffering(false);
     setError(false);
   }, [videoUrl]);
+
+  useEffect(() => {
+    lastVideoTap.current = null;
+  }, [videoUrl, isFullscreen]);
 
   const exitFullscreen = useCallback(() => {
     if (isFullscreen) {
@@ -85,34 +102,55 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
   }, []);
 
   const toggleFullscreen = useCallback(() => {
+    lastVideoTap.current = null;
     onFullscreenChange?.(!isFullscreen);
   }, [isFullscreen, onFullscreenChange]);
+
+  const handleVideoPress = useCallback(() => {
+    const now = Date.now();
+    const previousTap = lastVideoTap.current;
+    if (previousTap !== null && now - previousTap <= DOUBLE_TAP_MS) {
+      toggleFullscreen();
+    } else {
+      lastVideoTap.current = now;
+    }
+  }, [toggleFullscreen]);
 
   const renderControl = (
     id: string,
     label: string,
     onPress: () => void,
-    active = false,
   ) => (
     <Pressable
       key={id}
       focusable
-      // onFocus={() => setFocusedControl(id)}
-      // onBlur={() => setFocusedControl(null)}
-      onPress={onPress}
-      style={[
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={id === 'favorite' ? { selected: isFavorite } : undefined}
+      onPress={() => {
+        lastVideoTap.current = null;
+        onPress();
+      }}
+      style={({ focused }) => [
         styles.controlButton,
-        active && styles.favoriteActive,
-        focusedControl === id && styles.controlButtonFocused,
+        isCompact && styles.compactButton,
+        id === 'favorite' && styles.favoriteButton,
+        focused && styles.controlButtonFocused,
+        id === 'favorite' && isFavorite && styles.favoriteActive,
       ]}>
-      <Text
-        style={[
-          styles.controlText,
-          active && styles.favoriteText,
-          focusedControl === id && styles.controlTextFocused,
-        ]}>
-        {label}
-      </Text>
+      {id === 'favorite' ? (
+        <Svg width={18} height={18} viewBox="0 0 24 24">
+          <Path
+            d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"
+            fill={isFavorite ? colors.error : 'none'}
+            stroke={isFavorite ? colors.error : colors.text}
+            strokeWidth={2}
+            strokeLinejoin="round"
+          />
+        </Svg>
+      ) : (
+        <Text style={styles.controlText} numberOfLines={1}>{label}</Text>
+      )}
     </Pressable>
   );
 
@@ -126,7 +164,7 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
         <Text style={styles.emptyTitle}>Live Preview</Text>
 
         <Text style={styles.emptyDescription}>
-          Select a channel to start watching
+          {channel ? 'Playback access is required.' : 'Select a channel to start watching'}
         </Text>
       </View>
     );
@@ -138,27 +176,26 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
       <View style={styles.videoContainer}>
         <Video
           key={String(channel.stream_id)}
-          source={{
-            // TODO: Update uri
-            // uri:videoUrl ,
-            uri: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
-            type: 'm3u8',
-          }}
+          source={videoSource}
           style={styles.video}
           resizeMode="contain"
           paused={paused}
           playInBackground={false}
           playWhenInactive={false}
           onLoad={() => {
+            if (profile.standalone) {
+              const id = String(channel.stream_id);
+              void insertDatarecent(id, 'live', profile);
+              changeListLiveRecent([id, ...listLiveRecent.filter(item => item !== id)].slice(0, 50));
+            }
             setLoading(false);
             setBuffering(false);
             setError(false);
           }}
-          onBuffer={({ isBuffering }) => {
+          onBuffer={({ isBuffering }: { isBuffering: boolean }) => {
             setBuffering(isBuffering);
           }}
-          onError={(videoError: any) => {
-            console.warn('Embedded live player error:', videoError);
+          onError={() => {
 
             setLoading(false);
             setBuffering(false);
@@ -166,8 +203,17 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
           }}
         />
 
+        {isMobile && onFullscreenChange && (
+          <Pressable
+            accessible={false}
+            focusable={false}
+            style={StyleSheet.absoluteFillObject}
+            onPress={handleVideoPress}
+          />
+        )}
+
         {(loading || buffering) && !error && (
-          <View style={styles.videoOverlay}>
+          <View pointerEvents="none" style={styles.videoOverlay}>
             <ActivityIndicator size="large" color={colors.primary} />
 
             <Text style={styles.overlayText}>
@@ -177,7 +223,7 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
         )}
 
         {error && (
-          <View style={styles.videoOverlay}>
+          <View pointerEvents="box-none" style={styles.videoOverlay}>
             <Text style={styles.errorText}>Unable to play this channel</Text>
 
             {renderControl('retry-overlay', 'Retry', retry)}
@@ -185,8 +231,8 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
         )}
       </View>
 
-      <View style={styles.bottomBar}>
-        <View style={styles.channelInfo}>
+      <View style={[styles.bottomBar, isCompact && styles.compactBar]}>
+        <View style={[styles.channelInfo, isCompact && styles.compactChannelInfo]}>
           <View style={styles.liveIndicator}>
             <View style={styles.liveDot} />
             <Text style={styles.liveText}>LIVE</Text>
@@ -197,21 +243,20 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
           </Text>
         </View>
 
-        <View style={styles.controls}>
+        <View style={[styles.controls, isCompact && styles.compactControls]}>
           {renderControl('play', paused ? '▶ Play' : 'Ⅱ Pause', togglePlayback)}
 
           {renderControl('retry', '↻ Retry', retry)}
 
           {renderControl(
             'favorite',
-            isFavorite ? '❤' : '🤍',
+            isFavorite ? 'Remove from favourites' : 'Add to favourites',
             onToggleFavorite || (() => {}),
-            isFavorite,
           )}
 
           {renderControl(
             'fullscreen',
-            isFullscreen ? '⛶ Exit' : '⛶ Fullscreen',
+            isFullscreen ? '⛶ Exit' : isCompact ? '⛶ Full size' : '⛶ Fullscreen',
             toggleFullscreen,
           )}
         </View>
@@ -271,10 +316,23 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.backgroundSecondary,
   },
+  compactBar: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xs,
+    gap: spacing.xs,
+  },
   channelInfo: {
     flex: 1,
     minWidth: 0,
     gap: 3,
+  },
+  compactChannelInfo: {
+    flex: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   liveIndicator: {
     flexDirection: 'row',
@@ -296,11 +354,16 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.text,
     fontWeight: '600',
+    flexShrink: 1,
   },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  compactControls: {
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   controlButton: {
     minHeight: 38,
@@ -312,6 +375,13 @@ const styles = StyleSheet.create({
     borderColor: colors.borderLight,
     backgroundColor: colors.backgroundCard,
   },
+  compactButton: {
+    paddingHorizontal: spacing.sm,
+  },
+  favoriteButton: {
+    width: 42,
+    paddingHorizontal: 0,
+  },
   controlButtonFocused: {
     borderColor: colors.primary,
     backgroundColor: colors.backgroundTertiary,
@@ -321,15 +391,8 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontWeight: '600',
   },
-  controlTextFocused: {
-    color: colors.primaryLight,
-  },
   favoriteActive: {
-    borderColor: '#EF4444',
-  },
-  favoriteText: {
-    color: '#EF4444',
-    fontSize: 18,
+    borderColor: colors.error,
   },
   emptyPlayer: {
     flex: 1,
