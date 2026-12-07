@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
 
 import {
+  Platform,
   View,
   StyleSheet,
   Text,
@@ -57,7 +58,7 @@ const SeasonButton = memo(
 
     return (
       <Pressable
-        focusable
+        focusable={Platform.isTV}
         onPress={handlePress}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
@@ -126,7 +127,7 @@ const SeasonScreen: React.FC = () => {
   }, [availableSeasons, initialSeason]);
 
   // Calculate responsive grid dimensions.
-  const numColumns = width >= 1200 ? 5 : 4;
+  const numColumns = width >= 1200 ? 5 : width >= 700 ? 4 : 2;
 
   const cardWidth = useMemo(() => {
     const horizontalPadding = spacing.xl * 2;

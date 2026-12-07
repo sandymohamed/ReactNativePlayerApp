@@ -22,6 +22,7 @@ import {
   deleteStandalonePlaylist,
 } from '../../utils/standaloneStorage';
 
+import UiIcon from '../../components/UiIcon';
 import Logo from '../../components/Logo';
 import { useAppAlert } from '../../components/AppAlert';
 
@@ -55,7 +56,7 @@ const PlaylistManagerScreen: React.FC = () => {
 
   const [gridWidth, setGridWidth] = useState(0);
   const [playlists, setPlaylists] = useState<StandalonePlaylist[]>([]);
-  const { profile, providerLogin, refreshProvider, selectPlaylist } =
+  const { profile, providerLogin, refreshProvider, selectPlaylist, refreshCatalog, catalogLoading } =
     useGlobalContext();
   const activePlaylistId = profile ? playlistKey(profile) : null;
   const providerProfiles = new Map(
@@ -370,7 +371,7 @@ const PlaylistManagerScreen: React.FC = () => {
               compactCard && styles.cardActionsCompact,
             ]}>
             <Pressable
-              focusable
+              focusable={Platform.isTV}
               disabled={isBusy}
               onPress={() => handleSelectPlaylist(item)}
               style={({ focused }) => [
@@ -393,7 +394,7 @@ const PlaylistManagerScreen: React.FC = () => {
             {standalone && (
               <>
                 <Pressable
-                  focusable
+                  focusable={Platform.isTV}
                   disabled={isBusy}
                   onPress={() => handleEditPlaylist(standalone)}
                   style={({ focused }) => [
@@ -407,7 +408,7 @@ const PlaylistManagerScreen: React.FC = () => {
                 </Pressable>
 
                 <Pressable
-                  focusable
+                  focusable={Platform.isTV}
                   disabled={isBusy}
                   onPress={() => handleDeletePlaylist(standalone)}
                   style={({ focused }) => [
@@ -575,7 +576,7 @@ const PlaylistManagerScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar hidden />
+      <StatusBar hidden={isTV} />
 
       {/* Header */}
       <View
@@ -589,7 +590,7 @@ const PlaylistManagerScreen: React.FC = () => {
         ]}>
         <View style={styles.headerLeft}>
           <Pressable
-            focusable
+            focusable={Platform.isTV}
             onPress={() => navigation.goBack()}
             style={({ focused }) => [
               styles.backButton,
@@ -609,7 +610,7 @@ const PlaylistManagerScreen: React.FC = () => {
               ‹
             </Text>
           </Pressable>
-          <Logo size={layout.logoSize} />
+          {!isMobile && <Logo size={layout.logoSize} />}
 
           <View style={styles.headerTextContainer}>
             <Text style={[styles.headerTitle, { fontSize: layout.titleSize }]}>
@@ -621,18 +622,16 @@ const PlaylistManagerScreen: React.FC = () => {
                 styles.headerSubtitle,
                 { fontSize: layout.subtitleSize },
               ]}>
-              Manage your IPTV playlists
+              Manage playlists
             </Text>
           </View>
         </View>
-        <Text style={styles.playlistCount}>
-          {rows.length} {rows.length === 1 ? 'Playlist' : 'Playlists'}
-        </Text>
+        {profile && <Pressable focusable={isTV} accessibilityRole="button" accessibilityLabel="Refresh active playlist content" disabled={catalogLoading} onPress={()=>void refreshCatalog().catch(()=>showAlert({title:'Refresh failed',message:'Please try again.'}))} style={({focused})=>[styles.backButton,{width:44,height:44},focused&&styles.backButtonFocused]}>{catalogLoading?<ActivityIndicator color={colors.primary}/>:<UiIcon name="refresh"/>}</Pressable>}
 
         {/* Keep the primary action visible at the top, including empty state. */}
         {!isLoading && (
           <Pressable
-            focusable
+            focusable={Platform.isTV}
             hasTVPreferredFocus={isTV && rows.length === 0}
             disabled={isBusy}
             onPress={handleAddPlaylist}
@@ -646,7 +645,7 @@ const PlaylistManagerScreen: React.FC = () => {
             accessibilityRole="button"
             accessibilityLabel="Add playlist">
             <Text style={styles.addButtonIcon}>＋</Text>
-            <Text style={styles.addButtonText}>Add Playlist</Text>
+            {!isMobile && <Text style={styles.addButtonText}>Add Playlist</Text>}
           </Pressable>
         )}
       </View>

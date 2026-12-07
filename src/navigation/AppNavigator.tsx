@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { ActivityIndicator, BackHandler, View } from 'react-native';
+import { ActivityIndicator, BackHandler, View, Platform } from 'react-native';
 import {
   NavigationContainer,
   useFocusEffect,
@@ -26,6 +26,7 @@ import DeviceInfoScreen from '../screens/DeviceInfo/DeviceInfoScreen';
 import type { SerieInfo, StandalonePlaylist } from '../models/model';
 import { useGlobalContext } from '../context/GlobalContext';
 import { colors } from '../theme';
+import MobileNavigation, {BrowseRoute} from '../components/MobileNavigation';
 import { playlistKey } from '../services/playlistCatalog';
 
 export type RootStackParamList = {
@@ -41,6 +42,7 @@ export type RootStackParamList = {
     type: 'live' | 'movie' | 'serie';
     streamId?: string;
     seriesId?: string;
+    resumeFromSaved?: boolean;
   };
   Search: undefined;
   Favorite: undefined;
@@ -74,7 +76,33 @@ const MainScreenWithBackBlock = () => {
   return <MainScreen />;
 };
 
+// Keep the existing stack and playlist-scoped access rules. The mobile bar
+// is shared by the primary browsing routes, not by playback or detail screens.
+function withMobileNavigation(Screen: React.ComponentType<any>, active: BrowseRoute) {
+  return function BrowseScreen(props: any) {
+    const {profile} = useGlobalContext();
+    if (Platform.isTV) return <Screen {...props}/>;
+    return <View style={{flex: 1, backgroundColor: colors.background}}>
+      <View style={{flex: 1}}><Screen {...props}/></View>
+      <MobileNavigation active={active} onNavigate={route => {
+        if (route === active) return;
+        if (!profile && route !== 'Main' && route !== 'Settings') {
+          props.navigation.navigate('PlaylistManager');
+          return;
+        }
+        props.navigation.navigate(route);
+      }}/>
+    </View>;
+  };
+}
+const MobileMain = withMobileNavigation(MainScreenWithBackBlock, 'Main');
+const MobileLive = withMobileNavigation(LiveScreen, 'Live');
+const MobileSearch = withMobileNavigation(SearchScreen, 'Search');
+const MobileFavorite = withMobileNavigation(FavoriteScreen, 'Favorite');
+const MobileSettings = withMobileNavigation(SettingsScreen, 'Settings');
 const AppNavigator = () => {
+
+
   const { isAppReady, profile, access } = useGlobalContext();
 
   if (!isAppReady) {
@@ -100,6 +128,9 @@ const AppNavigator = () => {
         screenOptions={{
           headerShown: false,
           animation: 'slide_from_right',
+          orientation: Platform.isTV ? 'landscape' : 'portrait',
+          statusBarHidden: Platform.isTV,
+          contentStyle: { backgroundColor: colors.background },
         }}>
         {!hasAccess ? (
           <Stack.Screen
@@ -110,7 +141,8 @@ const AppNavigator = () => {
           <>
             <Stack.Screen
               name="Main"
-              component={MainScreenWithBackBlock}
+              component={MobileMain}
+              options={{ orientation: Platform.isTV ? 'landscape' : 'portrait', statusBarHidden: Platform.isTV }}
             />
             <Stack.Screen
               name="DeviceInfo"
@@ -130,7 +162,7 @@ const AppNavigator = () => {
             />
             <Stack.Screen
               name="Settings"
-              component={SettingsScreen}
+              component={MobileSettings}
             />
 
             {profile && (
@@ -143,6 +175,7 @@ const AppNavigator = () => {
                 <Stack.Screen
                   name="MovieDetail"
                   component={MovieDetailScreen}
+                  options={{ orientation: Platform.isTV ? 'landscape' : 'portrait', statusBarHidden: Platform.isTV }}
                 />
                 <Stack.Screen
                   name="Series"
@@ -151,22 +184,24 @@ const AppNavigator = () => {
                 <Stack.Screen
                   name="SerieDetail"
                   component={SerieDetailScreen}
+                  options={{ orientation: Platform.isTV ? 'landscape' : 'portrait', statusBarHidden: Platform.isTV }}
                 />
                 <Stack.Screen
                   name="Live"
-                  component={LiveScreen}
+                  component={MobileLive}
                 />
                 <Stack.Screen
                   name="Player"
                   component={PlayerScreen}
+                  options={{orientation: 'landscape', statusBarHidden: true}}
                 />
                 <Stack.Screen
                   name="Search"
-                  component={SearchScreen}
+                  component={MobileSearch}
                 />
                 <Stack.Screen
                   name="Favorite"
-                  component={FavoriteScreen}
+                  component={MobileFavorite}
                 />
                 <Stack.Screen
                   name="Recent"

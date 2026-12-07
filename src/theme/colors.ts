@@ -1,16 +1,16 @@
 // Modern IPTV Player Theme Colors
 const gradients = {
-  primary: ['#6366F1', '#EC4899'],
-  dark: ['#0F172A', '#1E293B'],
-  card: ['#1E293B', '#334155'],
-  overlay: ['rgba(15, 23, 42, 0.9)', 'rgba(15, 23, 42, 0.5)'],
+  primary: ['#8B5CF6', '#EC4899'],
+  dark: ['#09090F', '#14141C'],
+  card: ['#14141C', '#22222D'],
+  overlay: ['rgba(9, 9, 15, 0.9)', 'rgba(9, 9, 15, 0.5)'],
 };
 
 export const colors = {
   // Primary colors - Modern gradient theme
-  primary: '#6366F1', // Indigo
-  primaryDark: '#4F46E5',
-  primaryLight: '#818CF8',
+  primary: '#8B5CF6', // Indigo
+  primaryDark: '#6D28D9',
+  primaryLight: '#C4B5FD',
 
   // Secondary colors
   secondary: '#EC4899', // Pink
@@ -23,17 +23,17 @@ export const colors = {
   accentLight: '#34D399',
 
   // Background colors
-  background: '#0F172A', // Dark slate
-  backgroundSecondary: '#1E293B',
-  backgroundTertiary: '#334155',
-  backgroundCard: '#1E293B',
-  backgroundOverlay: 'rgba(15, 23, 42, 0.8)',
+  background: '#09090F', // Dark slate
+  backgroundSecondary: '#14141C',
+  backgroundTertiary: '#22222D',
+  backgroundCard: '#14141C',
+  backgroundOverlay: 'rgba(9, 9, 15, 0.8)',
 
   // Text colors
   text: '#F8FAFC',
-  textSecondary: '#CBD5E1',
-  textTertiary: '#94A3B8',
-  textInverse: '#0F172A',
+  textSecondary: '#D4D4D8',
+  textTertiary: '#A1A1AA',
+  textInverse: '#09090F',
 
   white: '#FFFFFF',
   // Status colors
@@ -43,27 +43,27 @@ export const colors = {
   info: '#3B82F6',
 
   // Border colors
-  border: '#334155',
-  borderLight: '#475569',
-  borderDark: '#1E293B',
+  border: '#22222D',
+  borderLight: '#3F3F46',
+  borderDark: '#14141C',
 
   // Gradient colors
-  gradientStart: '#6366F1',
+  gradientStart: '#8B5CF6',
   gradientEnd: '#EC4899',
-  gradientDark: '#4F46E5',
+  gradientDark: '#6D28D9',
   gradientLight: '#F472B6',
 
   // Player controls
   playerControl: 'rgba(0, 0, 0, 0.6)',
-  playerControlActive: 'rgba(99, 102, 241, 0.8)',
+  playerControlActive: 'rgba(139, 92, 246, 0.8)',
 
   // Focus/Active states
-  focus: '#6366F1',
-  focusRing: 'rgba(99, 102, 241, 0.3)',
+  focus: '#8B5CF6',
+  focusRing: 'rgba(139, 92, 246, 0.3)',
 
   // Transparent overlays
-  overlay: 'rgba(15, 23, 42, 0.85)',
-  overlayLight: 'rgba(15, 23, 42, 0.5)',
+  overlay: 'rgba(9, 9, 15, 0.85)',
+  overlayLight: 'rgba(9, 9, 15, 0.5)',
   gradients,
 };
 

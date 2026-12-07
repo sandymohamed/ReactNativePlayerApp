@@ -239,7 +239,8 @@ const MoviesScreen: React.FC = () => {
           </Text>
         </View>
 
-        <View style={styles.body}>
+        <View style={[styles.body, !layout.isTV && {flexDirection: 'column'}]}>
+          <View style={layout.isTV ? [styles.sidebar, {width: sidebarWidth}] : styles.mobileSidebar}>
           <CategorySidebar
             title="Categories"
             categories={categories}
@@ -248,10 +249,12 @@ const MoviesScreen: React.FC = () => {
             // onFocusChange={handleSidebarFocus}
             sidebarWidth={{ width: sidebarWidth }}
           />
+          </View>
 
           <View style={styles.content}>
-            <TVFocusGuideView autoFocus style={styles.focusGuide}>
+            <TVFocusGuideView autoFocus={layout.isTV} style={styles.focusGuide}>
               <FlatList
+                style={styles.gridList}
                 data={filteredList}
                 renderItem={renderItem}
                 keyExtractor={item => String(item.stream_id)}
@@ -293,7 +296,10 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
+    flexShrink: 0,
+    zIndex: 1,
+    backgroundColor: colors.background,
     justifyContent: 'space-between',
     paddingHorizontal: spacing.xs,
   },
@@ -313,19 +319,36 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     flexDirection: 'row',
+    minHeight: 0,
+    overflow: 'hidden',
     padding: 0,
+  },
+  sidebar: {
+    flexShrink: 0,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  mobileSidebar: {
+    flexShrink: 0,
   },
   content: {
     flex: 1,
-    paddingBottom: spacing.xxl,
-    alignItems: 'center',
+    minHeight: 0,
+    minWidth: 0,
+    overflow: 'hidden',
     padding: 0,
   },
   focusGuide: {
     width: '100%',
     padding: 0,
     flex: 1,
-    alignItems: 'center',
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  gridList: {
+    flex: 1,
+    width: '100%',
+    minHeight: 0,
   },
   list: {
     width: '100%',

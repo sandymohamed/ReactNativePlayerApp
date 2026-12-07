@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
+  Platform,
   View,
   StyleSheet,
   Text,
@@ -304,7 +305,7 @@ const RecentScreen: React.FC = () => {
             margin: layout.isTV ? spacing.sm : 0,
           }}>
           <Pressable
-            focusable
+            focusable={Platform.isTV}
             key={itemKey}
             onPress={() => handleNavigateItem(item, routeType)}
             style={({ focused }) => ({
@@ -466,9 +467,9 @@ const RecentScreen: React.FC = () => {
 
                 return (
                   <Pressable
-                    focusable
+                    focusable={Platform.isTV}
                     key={tab.key}
-                    hasTVPreferredFocus={tab.key === 'live'}
+                    hasTVPreferredFocus={Platform.isTV && tab.key === 'live'}
                     onPress={() => setActiveTab(tab.key)}
                     style={({ focused }) => ({
                       ...styles.tab,
@@ -818,7 +819,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   emptyIcon: {
-    fontSize: 39,
+    fontSize: Platform.isTV ? 39 : 20,
     color: colors.textSecondary,
   },
   emptyTitle: {

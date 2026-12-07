@@ -155,7 +155,7 @@ export function useLandscapeLayout() {
   const isTV = Platform.isTV;
 
   // Keep the original TV calculations unchanged.
-  const sidebarWidth =  width / 4.5 ;
+  const sidebarWidth = isTV ? width / 4.5 : 0;
   // const sidebarWidth = isTV
   //   ? SIDEBAR_WIDTH
   //   : MOBILE_SIDEBAR_WIDTH;

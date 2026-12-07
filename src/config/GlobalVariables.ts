@@ -1,4 +1,4 @@
-export const API_URL = 'https://velotv-api-production.up.railway.app/';
+export const API_URL = 'https://velotv-api-production-6ab8a9d5.up.railway.app/';
 
 export const GOOGLE_PLAY_PRODUCT_ID = 'velotv_monthly_access';
 export const GOOGLE_PLAY_BASE_PLAN_ID = 'monthly';

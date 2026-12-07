@@ -136,6 +136,7 @@ export default function SerieDetailScreen() {
     <DetailHero
       title={title}
       artwork={info.cover || info.stream_icon || backdrop}
+      backdrop={backdrop}
       synopsis={info.plot}
       metadata={[
         info.genre,

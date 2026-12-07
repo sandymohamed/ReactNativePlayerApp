@@ -77,7 +77,7 @@ const SearchSection = memo<SearchSectionProps>(
         if (Platform.isTV) {
           return (
             <Pressable
-              focusable
+              focusable={Platform.isTV}
               onPress={() => {
                 console.log('[Search] TV card pressed:', item.name);
                 onItemPress(item);
@@ -301,7 +301,7 @@ const handleSubmitSearch = useCallback(() => {
 
       return (
         <Pressable
-          focusable
+          focusable={Platform.isTV}
           key={item.value}
           accessibilityRole="button"
           accessibilityState={{ selected }}
@@ -377,7 +377,7 @@ const handleSubmitSearch = useCallback(() => {
           </View>
 
           <Pressable
-            focusable
+            focusable={Platform.isTV}
             hasTVPreferredFocus={layout.isTV}
             onPress={() => inputRef.current?.focus()}
             accessibilityLabel="Search field"
@@ -415,7 +415,7 @@ const handleSubmitSearch = useCallback(() => {
               />
             ) : searchQuery.length > 0 ? (
               <Pressable
-                focusable
+                focusable={Platform.isTV}
                 accessibilityRole="button"
                 accessibilityLabel="Clear search"
                 onPress={clearSearch}
@@ -477,7 +477,7 @@ const handleSubmitSearch = useCallback(() => {
 
             {totalResults === 0 && (
               <Pressable
-                focusable
+                focusable={Platform.isTV}
                 onPress={clearSearch}
                 style={({ focused }) => ({
                   ...styles.tryAgainButton,
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
 
   searchIcon: {
     color: colors.textSecondary,
-    fontSize: 26,
+    fontSize: Platform.isTV ? 26 : 20,
     marginRight: spacing.sm,
   },
 
@@ -617,7 +617,7 @@ const styles = StyleSheet.create({
   },
 
   clearText: {
-    fontSize: 28,
+    fontSize: Platform.isTV ? 28 : 20,
     color: colors.textSecondary,
   },
 

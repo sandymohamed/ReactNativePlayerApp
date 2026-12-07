@@ -179,7 +179,7 @@ const LiveScreen: React.FC = () => {
     changeListLiveFav,
   } = useGlobalContext();
 
-  const [layoutType, setLayoutType] = useState<LayoutType>('list');
+  const [layoutType, setLayoutType] = useState<LayoutType>('grid');
   const [selectedCategoryId, setSelectedCategoryId] = useState('0');
 
   const [selectedChannel, setSelectedChannel] = useState<Stream | null>(null);
@@ -277,6 +277,7 @@ const LiveScreen: React.FC = () => {
         () => {
           if (isPlayerFullscreen) {
             setIsPlayerFullscreen(false);
+            if (layout.isMobile) navigation.setOptions({orientation: 'portrait', statusBarHidden: false});
           } else if (navigation.canGoBack()) {
             navigation.goBack();
           }
@@ -286,7 +287,7 @@ const LiveScreen: React.FC = () => {
       );
 
       return () => subscription.remove();
-    }, [navigation, isPlayerFullscreen]),
+    }, [navigation, isPlayerFullscreen, layout.isMobile]),
   );
 
   const handleChannelSelect = useCallback(
@@ -378,8 +379,12 @@ const LiveScreen: React.FC = () => {
 
   // Fullscreen
   const handleFullscreenChange = useCallback((value: boolean) => {
+    if (layout.isMobile && value && selectedChannel && profile) {
+      navigation.navigate('Player', {url: generateurlplayer('live', selectedChannel.stream_id, 'm3u8', profile), title: selectedChannel.name, type: 'live', streamId: String(selectedChannel.stream_id)});
+      return;
+    }
     setIsPlayerFullscreen(value);
-  }, []);
+  }, [layout.isMobile, navigation, selectedChannel, profile]);
 
   if (!profile) {
     return (
@@ -423,12 +428,13 @@ const LiveScreen: React.FC = () => {
           style={[
             styles.body,
             isMobileGrid && styles.mobileGridBody,
+            layout.isMobile && {flexDirection: 'column'},
             isPlayerFullscreen && styles.fullscreenBody,
           ]}>
           <View
             style={[
               styles.categoriesColumn,
-              { width: sidebarWidth },
+              { width: layout.isMobile ? '100%' : sidebarWidth },
               isPlayerFullscreen && styles.hiddenColumn,
             ]}>
             <CategorySidebar
@@ -445,6 +451,7 @@ const LiveScreen: React.FC = () => {
               styles.channelsColumn,
               layoutType === 'list' && styles.channelsColumnList,
               isMobileGrid && styles.mobileGridChannels,
+              layout.isMobile && {width: '100%', maxWidth: undefined, minWidth: 0, flex: 1},
               isPlayerFullscreen && styles.hiddenColumn,
             ]}>
             <FlatList
@@ -466,7 +473,7 @@ const LiveScreen: React.FC = () => {
           </View>
 
           {layoutType === 'grid' && (
-            <View style={styles.playerColumn}>
+            <View style={[styles.playerColumn, layout.isMobile && !isPlayerFullscreen && {flex:0, width:'100%', aspectRatio:16/9}]}>
               <LiveEmbeddedPlayer
                 channel={selectedChannel}
                 profile={profile}

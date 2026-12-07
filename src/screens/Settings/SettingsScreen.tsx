@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
+  Platform,
   View,
   StyleSheet,
   Text,
@@ -21,6 +22,7 @@ import { typography } from '../../theme/typography';
 import { getSetting, setSetting, SETTINGS_KEYS } from '../../utils/storage';
 
 import { useTVEventHandler } from '../../hooks/useTVEventHandler';
+import UiIcon from '../../components/UiIcon';
 import SettingIcon from '../../components/SettingIcon';
 import BackButton from '../../components/BackButton';
 import { useLandscapeLayout } from '../../utils/layout';
@@ -37,7 +39,7 @@ const SETTINGS: SettingItem[] = [
   // { id: 'parental', title: 'Parental control' },
   { id: 'stream', title: 'Stream Format' },
   // { id: 'time', title: 'Time Format' },
-  { id: 'list', title: 'List Type' },
+  { id: 'list', title: 'Live TV layout' },
 ];
 
 const LANGUAGE_OPTIONS = [{ id: 'en', title: 'English' }];
@@ -53,8 +55,8 @@ const TIME_OPTIONS = [
 ];
 
 const LIST_OPTIONS = [
+  { id: 'grid', title: 'Grid (default)' },
   { id: 'list', title: 'List' },
-  { id: 'grid', title: 'Grid' },
 ];
 
 const MIN_MODAL_HEIGHT = 420;
@@ -77,17 +79,17 @@ const SettingsScreen: React.FC = () => {
   const [language, setLanguage] = useState('English');
   const [streamFormat, setStreamFormat] = useState('m3u8');
   const [timeFormat, setTimeFormat] = useState('24 hours');
-  const [listType, setListType] = useState('List');
+  const [listType, setListType] = useState('Grid');
   const [parentalStatus, setParentalStatus] = useState('off');
 
   const layout = useLandscapeLayout();
 
   const wide = width >= 800;
-  const numCols = wide ? 3 : 2;
+  const numCols = wide ? 3 : 1;
 
   const cardWidth = wide
     ? (width - spacing.xl * 2 - spacing.md * (numCols - 1)) / numCols
-    : (width - spacing.xl * 2 - spacing.md) / 2;
+    : width - spacing.xl * 2;
 
   const loadSettings = useCallback(async () => {
     const [lang, stream, time, list, pwd] = await Promise.all([
@@ -101,7 +103,7 @@ const SettingsScreen: React.FC = () => {
     setLanguage(lang === 'en' || !lang ? 'English' : lang);
     setStreamFormat(stream || 'm3u8');
     setTimeFormat(!time || time === '24hours' ? '24 hours' : '12 hours');
-    setListType(list === 'grid' ? 'Grid' : 'List');
+    setListType(list === 'list' ? 'List' : 'Grid');
     setParentalStatus(pwd ? 'On' : 'off');
   }, []);
 
@@ -175,7 +177,7 @@ const SettingsScreen: React.FC = () => {
       case 'time':
         return timeFormat;
       case 'list':
-        return listType;
+        return `${listType} · ${listType === 'Grid' ? 'Browse channels with an embedded player' : 'Open channels in a full-screen player'}`;
       default:
         return '';
     }
@@ -229,8 +231,8 @@ const SettingsScreen: React.FC = () => {
     preferredFocus = false,
   ) => (
     <Pressable
-      focusable
-      hasTVPreferredFocus={preferredFocus}
+      focusable={Platform.isTV}
+      hasTVPreferredFocus={Platform.isTV && preferredFocus}
       key={key}
       onPress={onPress}
       style={({ focused }) => [
@@ -241,8 +243,8 @@ const SettingsScreen: React.FC = () => {
         },
         focused && styles.optionRowFocused,
       ]}>
-      <Text style={styles.optionText}>{title}</Text>
-      <Text style={styles.optionChevron}>›</Text>
+      {openModal === 'list' && <UiIcon name={key === 'grid' ? 'grid' : 'list'}/>}<View style={{flex:1,marginHorizontal:8}}><Text style={styles.optionText}>{title}</Text>{openModal === 'list' && <Text style={styles.cardSubtitle}>{key === 'grid' ? 'Watch in a small player while browsing channels.' : 'Selecting a channel opens the full-screen player.'}</Text>}</View>
+      <Text style={styles.optionChevron}>{openModal === 'list' && key === listType.toLowerCase() ? '✓' : '›'}</Text>
     </Pressable>
   );
 
@@ -268,7 +270,7 @@ const SettingsScreen: React.FC = () => {
             ? 'Select your stream type'
             : openModal === 'time'
               ? 'Select Time Format'
-              : 'Select List Type';
+              : 'Live TV layout';
 
     // Parental control modal
     if (openModal === 'parental') {
@@ -303,7 +305,7 @@ const SettingsScreen: React.FC = () => {
               </View>
 
               <Pressable
-                focusable
+                focusable={Platform.isTV}
                 onPress={handleCloseModal}
                 style={({ focused }) => [
                   styles.modalCloseBtn,
@@ -380,7 +382,7 @@ const SettingsScreen: React.FC = () => {
             </ScrollView>
 
             <Pressable
-              focusable
+              focusable={Platform.isTV}
               onPress={handleCloseModal}
               style={({ focused }) => [
                 styles.modalCloseBtn,
@@ -405,7 +407,7 @@ const SettingsScreen: React.FC = () => {
       <LinearGradient colors={colors.gradients.dark} style={styles.background}>
         <View style={styles.header}>
           <BackButton />
-          <Text style={styles.title}>Setting</Text>
+          <Text style={styles.title}>Settings</Text>
         </View>
 
         <ScrollView
@@ -420,7 +422,7 @@ const SettingsScreen: React.FC = () => {
               },
             ]}>
             {SETTINGS.map((item, index) => {
-              const focused = !openModal && focusedIndex === index;
+              const focused = layout.isTV && !openModal && focusedIndex === index;
 
               return (
                 <TouchableOpacity
@@ -443,7 +445,8 @@ const SettingsScreen: React.FC = () => {
                   />
 
                   <View style={styles.cardInner}>
-                    <SettingIcon id={item.id} size={40} />
+                    <SettingIcon id={item.id} size={layout.isTV ? 40 : 25} />
+                    <View style={{flex: 1}}>
 
                     <Text
                       style={[
@@ -456,6 +459,8 @@ const SettingsScreen: React.FC = () => {
                     <Text style={styles.cardSubtitle}>
                       {getSubtitle(item.id)}
                     </Text>
+                    </View>
+                    {!layout.isTV && <UiIcon name="arrow" size={18} color={colors.textTertiary}/>}
                   </View>
                 </TouchableOpacity>
               );
@@ -528,7 +533,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundCard,
     borderRadius: borderRadius.lg,
     overflow: 'hidden',
-    minHeight: 180,
+    minHeight: Platform.isTV ? 110 : 72,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -539,7 +544,7 @@ const styles = StyleSheet.create({
   },
 
   cardTopBar: {
-    height: 4,
+    height: Platform.isTV ? 4 : 0,
     width: '33%',
     alignSelf: 'center',
     backgroundColor: colors.primary,
@@ -559,12 +564,15 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: spacing.lg,
     justifyContent: 'flex-end',
+    flexDirection: Platform.isTV ? 'column' : 'row',
+    alignItems: Platform.isTV ? 'flex-start' : 'center',
+    gap: 12,
   },
 
   cardTitle: {
     ...typography.h2,
     color: colors.text,
-    marginTop: spacing.md,
+    marginTop: Platform.isTV ? spacing.md : 0,
   },
 
   cardSubtitle: {
@@ -632,7 +640,7 @@ const styles = StyleSheet.create({
   },
 
   optionText: {
-    fontSize: 17,
+    fontSize: 14,
     fontWeight: '600',
     color: colors.text,
   },
