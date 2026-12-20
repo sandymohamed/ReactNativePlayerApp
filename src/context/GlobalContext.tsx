@@ -363,7 +363,7 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
 
   useEffect(() => {
     if (!isAppReady || !access?.grants.some(grant => grant.source === 'testing')) return;
-    const hasCommercialGrant = access.grants.some(grant => grant.source === 'provider' || grant.source === 'google_play' || grant.source === 'trial');
+    const hasCommercialGrant = access.grants.some(grant => grant.source === 'provider' || grant.source === 'google_play');
     if (hasCommercialGrant) return;
     let cancelled = false;
     void syncTestingDemoPlaylist().then(async demo => {
