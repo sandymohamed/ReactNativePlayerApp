@@ -42,11 +42,6 @@ import { useAppAlert } from '../../components/AppAlert';
 import BackButton from '../../components/BackButton';
 import { useLandscapeLayout } from '../../utils/layout';
 
-useFocusEffect(useCallback(() => {
-  void trackTestingEvent('live_category_opened');
-  return undefined;
-}, []));
-
 const ROW_HEIGHT = 56;
 const LOGO_SIZE = 36;
 const SIDEBAR_WIDTH = 220;
@@ -171,6 +166,11 @@ const LiveChannelRow = memo(
 );
 
 const LiveScreen: React.FC = () => {
+  useFocusEffect(useCallback(() => {
+    void trackTestingEvent('live_category_opened');
+    return undefined;
+  }, []));
+
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList, 'Live'>>();
 
