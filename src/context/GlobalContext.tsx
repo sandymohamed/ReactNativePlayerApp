@@ -406,7 +406,7 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
       clearInterval(interval);
       subscription.remove();
     };
-  }, [deviceInfo.androidId, isAppReady, providerLogin, refreshProvider]);
+  }, [deviceInfo.androidId, isAppReady, providerLogin, refreshProvider, refreshAccess]);
 
   // --------------------------------------------------
   // DEVICE IDENTITY
