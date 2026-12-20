@@ -113,6 +113,10 @@ export async function loadTestingGrant() {
   const status = await getTestingStatus();
   const data = status.demo_playlist?.data;
   if (!status.active || !data || typeof data !== 'object') return null;
+  const value = data as Record<string, unknown>;
+  if (value.type === 'm3u' && (typeof value.m3uUrl !== 'string' || !/^https?:\\/\\//i.test(value.m3uUrl))) return null;
+  if (value.type === 'xtream' && (typeof value.host !== 'string' || typeof value.username !== 'string' || typeof value.password !== 'string')) return null;
+  if (value.type !== 'm3u' && value.type !== 'xtream') return null;
   const expiresAt = status.ends_at
     ? Date.parse(status.ends_at.replace(' ', 'T') + (/[zZ]|[+-]\d\d:\d\d$/.test(status.ends_at) ? '' : 'Z'))
     : NaN;
@@ -126,16 +130,21 @@ export async function loadTestingGrant() {
   };
 }
 
-export async function syncTestingDemoPlaylist() {
+export async function syncTestingDemoPlaylist(activate = true) {
   const status = await getTestingStatus();
+  const { getStandalonePlaylists, saveStandalonePlaylists, setActiveStandalonePlaylist, deleteStandalonePlaylist } = await import('../utils/standaloneStorage');
+  if (!status.active) {
+    const existing = await getStandalonePlaylists();
+    for (const item of existing.filter(value => value.id.startsWith('velotv_testing_demo_'))) await deleteStandalonePlaylist(item.id);
+    return false;
+  }
   const data = status.demo_playlist?.data;
-  if (!status.active || !data || typeof data !== 'object') return null;
+  if (!data || typeof data !== 'object') return null;
   const value = data as Record<string, unknown>;
   const type = value.type;
   if (type !== 'm3u' && type !== 'xtream') return null;
   if (type === 'm3u' && (typeof value.m3uUrl !== 'string' || !/^https?:\/\//i.test(value.m3uUrl))) return null;
   if (type === 'xtream' && (typeof value.host !== 'string' || typeof value.username !== 'string' || typeof value.password !== 'string')) return null;
-  const { getStandalonePlaylists, saveStandalonePlaylists, setActiveStandalonePlaylist } = await import('../utils/standaloneStorage');
   const id = 'velotv_testing_demo_' + String(status.campaign_id);
   const playlists = await getStandalonePlaylists();
   const existing = playlists.find(item => item.id === id);
@@ -153,7 +162,7 @@ export async function syncTestingDemoPlaylist() {
   };
   const next = [...playlists.filter(item => item.id !== id), playlist];
   if (!(await saveStandalonePlaylists(next))) return null;
-  await setActiveStandalonePlaylist(id);
+  if (activate) await setActiveStandalonePlaylist(id);
   await trackTestingEvent('playlist_sync_completed', { playlist_version: status.demo_playlist?.version ?? 1 });
   return playlist;
 }

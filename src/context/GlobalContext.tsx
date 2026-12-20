@@ -362,12 +362,19 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
   }, [isAppReady, refreshAccess]);
 
   useEffect(() => {
-    if (!isAppReady || !access?.grants.some(grant => grant.source === 'testing')) return;
-    const hasCommercialGrant = access.grants.some(grant => grant.source === 'provider' || grant.source === 'google_play');
-    if (hasCommercialGrant) return;
+    if (!isAppReady) return;
+    const hasTestingGrant = access?.grants.some(grant => grant.source === 'testing') ?? false;
+    const hasCommercialGrant = access?.grants.some(grant => grant.source === 'provider' || grant.source === 'google_play') ?? false;
     let cancelled = false;
-    void syncTestingDemoPlaylist().then(async demo => {
-      if (cancelled || !demo) return;
+    void syncTestingDemoPlaylist(hasTestingGrant && !hasCommercialGrant).then(async demo => {
+      if (cancelled) return;
+      if (demo === false && activeProfile.current?.standalone?.id.startsWith('velotv_testing_demo_')) {
+        const { getActiveStandalonePlaylist } = await import('../utils/standaloneStorage');
+        const fallback = await getActiveStandalonePlaylist();
+        await selectPlaylist(fallback ? asPlaylist(fallback) : null);
+        return;
+      }
+      if (!demo || !hasTestingGrant || hasCommercialGrant) return;
       const item = asPlaylist(demo as any);
       if (activeProfile.current?.standalone?.id !== demo.id || activeProfile.current?.standalone?.updatedAt !== demo.updatedAt) await selectPlaylist(item);
     }).catch(() => undefined);
