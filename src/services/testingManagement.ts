@@ -139,12 +139,28 @@ export async function syncTestingDemoPlaylist(activate = true) {
     return false;
   }
   const data = status.demo_playlist?.data;
-  if (!data || typeof data !== 'object') return null;
+  const removeDemoPlaylists = async () => {
+    const existing = await getStandalonePlaylists();
+    for (const item of existing.filter(value => value.id.startsWith('velotv_testing_demo_'))) await deleteStandalonePlaylist(item.id);
+  };
+  if (!data || typeof data !== 'object') {
+    await removeDemoPlaylists();
+    return false;
+  }
   const value = data as Record<string, unknown>;
   const type = value.type;
-  if (type !== 'm3u' && type !== 'xtream') return null;
-  if (type === 'm3u' && (typeof value.m3uUrl !== 'string' || !/^https?:\/\//i.test(value.m3uUrl))) return null;
-  if (type === 'xtream' && (typeof value.host !== 'string' || typeof value.username !== 'string' || typeof value.password !== 'string')) return null;
+  if (type !== 'm3u' && type !== 'xtream') {
+    await removeDemoPlaylists();
+    return false;
+  }
+  if (type === 'm3u' && (typeof value.m3uUrl !== 'string' || !/^https?:\/\//i.test(value.m3uUrl))) {
+    await removeDemoPlaylists();
+    return false;
+  }
+  if (type === 'xtream' && (typeof value.host !== 'string' || typeof value.username !== 'string' || typeof value.password !== 'string')) {
+    await removeDemoPlaylists();
+    return false;
+  }
   const id = 'velotv_testing_demo_' + String(status.campaign_id);
   const playlists = await getStandalonePlaylists();
   const existing = playlists.find(item => item.id === id);
