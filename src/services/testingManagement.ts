@@ -184,3 +184,15 @@ export async function syncTestingDemoPlaylist(activate = true) {
   await trackTestingEvent('playlist_sync_completed', { playlist_version: status.demo_playlist?.version ?? 1 });
   return playlist;
 }
+
+export async function submitTestingFeedback(input: { category: 'bug'|'playback'|'playlist'|'performance'|'ui'|'other'; title: string; description: string; severity: 'low'|'normal'|'high'|'critical' }) {
+  const device = await identity();
+  if (!device.androidId) throw new Error('Android device identity is unavailable.');
+  const response = await fetch(apiUrl('/api/apps/testing/feedback'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ android_id: device.androidId, type: device.type, ...input }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(result?.message || 'Could not submit testing feedback.');
+  return result;
+}
