@@ -74,9 +74,11 @@ export async function trackTestingEvent(eventType: TestingEvent, data: Record<st
         data,
       }),
     });
-    if (!response.ok && response.status !== 403) {
-      console.warn('[VeloTV Testing] Event was not accepted:', response.status);
+    if (response.status === 403) {
+      enrolled = false;
+      return;
     }
+    if (!response.ok) console.warn('[VeloTV Testing] Event was not accepted:', response.status);
   } catch {
     // Testing analytics must never interrupt playback or app startup.
   }
