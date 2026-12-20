@@ -154,5 +154,6 @@ export async function syncTestingDemoPlaylist() {
   const next = [...playlists.filter(item => item.id !== id), playlist];
   if (!(await saveStandalonePlaylists(next))) return null;
   await setActiveStandalonePlaylist(id);
+  await trackTestingEvent('playlist_sync_completed', { playlist_version: status.demo_playlist?.version ?? 1 });
   return playlist;
 }
