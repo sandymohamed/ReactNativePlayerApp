@@ -38,6 +38,7 @@ const SeriesScreen: React.FC = () => {
     useGlobalContext();
 
   const layout = useLandscapeLayout();
+  const [tvBodyHeight, setTVBodyHeight] = useState(0);
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
@@ -158,7 +159,7 @@ const SeriesScreen: React.FC = () => {
 
   const cardStyle = useMemo(
     () => ({ width: cardWidth, margin: layout.isTV ? spacing.xs : 0 }),
-    [cardWidth],
+    [cardWidth, layout.isTV],
   );
 
   // Render each series card.
@@ -175,7 +176,7 @@ const SeriesScreen: React.FC = () => {
         />
       );
     },
-    [layout.cardWidth, handleSeriePress],
+    [cardStyle, handleSeriePress],
   );
 
   if (!profile) {
@@ -209,7 +210,12 @@ const SeriesScreen: React.FC = () => {
           </Text>
         </View>
 
-        <View style={[styles.body, !layout.isTV && {flexDirection: 'column'}]}>
+        <View
+          style={[styles.body, !layout.isTV && {flexDirection: 'column'}]}
+          onLayout={layout.isTV ? event => {
+            const height = event.nativeEvent.layout.height;
+            setTVBodyHeight(previous => previous === height ? previous : height);
+          } : undefined}>
           <View style={layout.isTV ? [styles.sidebar, {width: sidebarWidth}] : styles.mobileSidebar}>
           <CategorySidebar
             title="Categories"
@@ -220,15 +226,22 @@ const SeriesScreen: React.FC = () => {
           />
           </View>
 
-          <View style={styles.content}>
-            <TVFocusGuideView autoFocus={layout.isTV} style={styles.focusGuide}>
+          <View
+            style={[
+              styles.content,
+              layout.isTV && [styles.tvContent, {width: layout.contentWidth, height: tvBodyHeight}],
+            ]}>
+            {(!layout.isTV || tvBodyHeight > 0) && (
+            <TVFocusGuideView
+              autoFocus={layout.isTV}
+              style={layout.isTV ? [styles.tvFocusGuide, {width: layout.contentWidth, height: tvBodyHeight}] : styles.focusGuide}>
               <FlatList
-                style={styles.gridList}
+                style={layout.isTV ? [styles.tvGridList, {width: layout.contentWidth, height: tvBodyHeight}] : styles.gridList}
                 data={filteredList}
                 renderItem={renderItem}
                 keyExtractor={item => String(item.series_id)}
                 numColumns={layout.numColumns}
-                contentContainerStyle={styles.list}
+                contentContainerStyle={layout.isTV ? [styles.list, {paddingHorizontal: spacing.xs}] : styles.list}
                 columnWrapperStyle={
                   numColumns > 1 ? { gap: gridGap } : undefined
                 }
@@ -245,6 +258,7 @@ const SeriesScreen: React.FC = () => {
                 }
               />
             </TVFocusGuideView>
+            )}
           </View>
         </View>
       </LinearGradient>
@@ -317,6 +331,20 @@ const styles = StyleSheet.create({
     minWidth: 0,
     overflow: 'hidden',
     padding: 0,
+  },
+  tvContent: {
+    flex: 0,
+    flexShrink: 0,
+    alignSelf: 'flex-start',
+    overflow: 'visible',
+  },
+  tvFocusGuide: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  tvGridList: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   focusGuide: {
     width: '100%',
