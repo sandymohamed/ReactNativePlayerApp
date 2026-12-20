@@ -28,7 +28,7 @@ import { asPlaylist, emptyCatalog, loadActivity, loadCatalog, playlistKey } from
 import { readPlaylistCache, writePlaylistCache } from '../utils/playlistCache';
 import { loadProviderIdentity, restoreProviderLogin, verifyProviderLogin } from '../services/providerLogin';
 import { evaluateAccess } from '../services/access/appAccess';
-import { initializeTestingTracking, trackTestingEvent } from '../services/testingManagement';
+import { initializeTestingTracking, trackTestingEvent, syncTestingDemoPlaylist } from '../services/testingManagement';
 
 const sessionKey = '@velotv/active_playlist_v1';
 const legacyCatalogKey = '@uiplayer_main_data_profile_key';
@@ -356,8 +356,23 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
   }, [refreshProvider]);
 
   useEffect(() => {
-    if (isAppReady) void initializeTestingTracking();
-  }, [isAppReady]);
+    if (isAppReady) {
+      void initializeTestingTracking().then(() => refreshAccess()).catch(() => undefined);
+    }
+  }, [isAppReady, refreshAccess]);
+
+  useEffect(() => {
+    if (!isAppReady || !access?.grants.some(grant => grant.source === 'testing')) return;
+    const hasCommercialGrant = access.grants.some(grant => grant.source === 'provider' || grant.source === 'google_play' || grant.source === 'trial');
+    if (hasCommercialGrant) return;
+    let cancelled = false;
+    void syncTestingDemoPlaylist().then(async demo => {
+      if (cancelled || !demo) return;
+      const item = asPlaylist(demo as any);
+      if (activeProfile.current?.standalone?.id !== demo.id) await selectPlaylist(item);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isAppReady, access, selectPlaylist]);
 
   useEffect(() => {
     if (!isAppReady || !profile) {

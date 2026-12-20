@@ -10,6 +10,7 @@ type TestingEvent =
   | 'playback_completed' | 'playback_error' | 'playlist_sync_completed';
 
 let registration: Promise<boolean> | null = null;
+let enrolled = false;
 let identityCache: Awaited<ReturnType<typeof loadProviderIdentity>> | null = null;
 
 function uuid() {
@@ -25,6 +26,7 @@ async function identity() {
 }
 
 export async function registerTestingDevice(): Promise<boolean> {
+  if (enrolled) return true;
   if (registration) return registration;
   registration = (async () => {
     try {
@@ -42,7 +44,8 @@ export async function registerTestingDevice(): Promise<boolean> {
       });
       if (!response.ok) return false;
       const result = await response.json();
-      return Boolean(result.enrollment);
+      enrolled = Boolean(result.enrollment?.status === 'active');
+      return enrolled;
     } catch {
       return false;
     } finally {
@@ -84,4 +87,72 @@ export async function initializeTestingTracking() {
     await trackTestingEvent('app_opened');
     await trackTestingEvent('home_loaded');
   }
+}
+
+
+export interface TestingStatus {
+  active: boolean;
+  testing_device_id?: number;
+  campaign_id?: number;
+  campaign_name?: string;
+  ends_at?: string;
+  detailed_tracking?: boolean;
+  demo_playlist?: { version: number; data: Record<string, unknown> } | null;
+}
+
+export async function getTestingStatus(): Promise<TestingStatus> {
+  const device = await identity();
+  if (!device.androidId) return { active: false };
+  const response = await fetch(apiUrl('/api/apps/testing/status?android_id=' +
+    encodeURIComponent(device.androidId) + '&type=' + device.type));
+  if (!response.ok) return { active: false };
+  return response.json();
+}
+
+export async function loadTestingGrant() {
+  const status = await getTestingStatus();
+  const data = status.demo_playlist?.data;
+  if (!status.active || !data || typeof data !== 'object') return null;
+  const expiresAt = status.ends_at
+    ? Date.parse(status.ends_at.replace(' ', 'T') + (/[zZ]|[+-]\d\d:\d\d$/.test(status.ends_at) ? '' : 'Z'))
+    : NaN;
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return null;
+  return {
+    source: 'testing' as const,
+    plan: 'testing_campaign' as const,
+    status: 'active' as const,
+    expiresAt,
+    verifiedAt: Date.now(),
+  };
+}
+
+export async function syncTestingDemoPlaylist() {
+  const status = await getTestingStatus();
+  const data = status.demo_playlist?.data;
+  if (!status.active || !data || typeof data !== 'object') return null;
+  const value = data as Record<string, unknown>;
+  const type = value.type;
+  if (type !== 'm3u' && type !== 'xtream') return null;
+  if (type === 'm3u' && (typeof value.m3uUrl !== 'string' || !/^https?:\/\//i.test(value.m3uUrl))) return null;
+  if (type === 'xtream' && (typeof value.host !== 'string' || typeof value.username !== 'string' || typeof value.password !== 'string')) return null;
+  const { getStandalonePlaylists, saveStandalonePlaylists, setActiveStandalonePlaylist } = await import('../utils/standaloneStorage');
+  const id = 'velotv_testing_demo_' + String(status.campaign_id);
+  const playlists = await getStandalonePlaylists();
+  const existing = playlists.find(item => item.id === id);
+  const playlist = {
+    id,
+    name: typeof value.name === 'string' ? value.name.slice(0, 120) : 'VeloTV Test Demo',
+    type,
+    host: typeof value.host === 'string' ? value.host : undefined,
+    username: typeof value.username === 'string' ? value.username : undefined,
+    password: typeof value.password === 'string' ? value.password : undefined,
+    m3uUrl: typeof value.m3uUrl === 'string' ? value.m3uUrl : undefined,
+    createdAt: existing?.createdAt ?? Date.now(),
+    updatedAt: Number(status.demo_playlist?.version ?? 1),
+    isActive: true,
+  };
+  const next = [...playlists.filter(item => item.id !== id), playlist];
+  if (!(await saveStandalonePlaylists(next))) return null;
+  await setActiveStandalonePlaylist(id);
+  return playlist;
 }
