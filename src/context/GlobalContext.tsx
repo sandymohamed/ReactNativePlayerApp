@@ -28,6 +28,7 @@ import { asPlaylist, emptyCatalog, loadActivity, loadCatalog, playlistKey } from
 import { readPlaylistCache, writePlaylistCache } from '../utils/playlistCache';
 import { loadProviderIdentity, restoreProviderLogin, verifyProviderLogin } from '../services/providerLogin';
 import { evaluateAccess } from '../services/access/appAccess';
+import { initializeTestingTracking, trackTestingEvent } from '../services/testingManagement';
 
 const sessionKey = '@velotv/active_playlist_v1';
 const legacyCatalogKey = '@uiplayer_main_data_profile_key';
@@ -223,6 +224,7 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
         })),
       };
       applyCatalog(data);
+      void trackTestingEvent('playlist_loaded', { source: item.standalone ? 'standalone' : 'provider' });
       cacheWrite.current = cacheWrite.current.then(() => current()
         ? writePlaylistCache(key, revision, item.standalone ? catalog : data)
         : undefined).catch(() => undefined);
@@ -352,6 +354,10 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
       ++loadSequence.current;
     };
   }, [refreshProvider]);
+
+  useEffect(() => {
+    if (isAppReady) void initializeTestingTracking();
+  }, [isAppReady]);
 
   useEffect(() => {
     if (!isAppReady || !profile) {
