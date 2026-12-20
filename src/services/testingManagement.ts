@@ -114,7 +114,7 @@ export async function loadTestingGrant() {
   const data = status.demo_playlist?.data;
   if (!status.active || !data || typeof data !== 'object') return null;
   const value = data as Record<string, unknown>;
-  if (value.type === 'm3u' && (typeof value.m3uUrl !== 'string' || !/^https?:\\/\\//i.test(value.m3uUrl))) return null;
+  if (value.type === 'm3u' && (typeof value.m3uUrl !== 'string' || !/^https?:\/\//i.test(value.m3uUrl))) return null;
   if (value.type === 'xtream' && (typeof value.host !== 'string' || typeof value.username !== 'string' || typeof value.password !== 'string')) return null;
   if (value.type !== 'm3u' && value.type !== 'xtream') return null;
   const expiresAt = status.ends_at
