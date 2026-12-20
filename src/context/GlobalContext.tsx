@@ -369,7 +369,7 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
     void syncTestingDemoPlaylist().then(async demo => {
       if (cancelled || !demo) return;
       const item = asPlaylist(demo as any);
-      if (activeProfile.current?.standalone?.id !== demo.id) await selectPlaylist(item);
+      if (activeProfile.current?.standalone?.id !== demo.id || activeProfile.current?.standalone?.updatedAt !== demo.updatedAt) await selectPlaylist(item);
     }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [isAppReady, access, selectPlaylist]);
@@ -397,7 +397,10 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
     };
     const interval = setInterval(update, 60 * 1000);
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') update();
+      if (state === 'active') {
+        void initializeTestingTracking().then(() => refreshAccess()).catch(() => undefined);
+        update();
+      }
     });
     return () => {
       clearInterval(interval);
