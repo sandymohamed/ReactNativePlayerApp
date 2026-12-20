@@ -22,6 +22,7 @@ import PlaylistManagerScreen from '../screens/Playlists/PlaylistManagerScreen';
 import AddPlaylistScreen from '../screens/Playlists/AddPlaylistScreen';
 import EditPlaylistScreen from '../screens/Playlists/EditPlaylistScreen';
 import DeviceInfoScreen from '../screens/DeviceInfo/DeviceInfoScreen';
+import TestingFeedbackScreen from '../screens/Testing/TestingFeedbackScreen';
 
 import type { SerieInfo, StandalonePlaylist } from '../models/model';
 import { useGlobalContext } from '../context/GlobalContext';
@@ -49,6 +50,7 @@ export type RootStackParamList = {
   Recent: undefined;
   Settings: undefined;
   DeviceInfo: undefined;
+  TestingFeedback: undefined;
   Season: {
     serie: SerieInfo;
     season: { season_number: number; id: string };
@@ -148,6 +150,7 @@ const AppNavigator = () => {
               name="DeviceInfo"
               component={DeviceInfoScreen}
             />
+            <Stack.Screen name="TestingFeedback" component={TestingFeedbackScreen} />
             <Stack.Screen
               name="PlaylistManager"
               component={PlaylistManagerScreen}

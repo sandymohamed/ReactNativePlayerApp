@@ -5,6 +5,7 @@ import { AccessService } from './AccessService';
 import { GooglePlayAccessService } from './GooglePlayAccessService';
 import { ProviderAccessService } from './ProviderAccessService';
 import { loadStandaloneGrant } from './standaloneEntitlements';
+import { loadTestingGrant } from '../testingManagement';
 
 export async function loadVerifiedGooglePlayGrant(): Promise<AccessGrant | null> {
   return loadStandaloneGrant('google_play');
@@ -41,6 +42,7 @@ export async function evaluateAccess(
 
   const service = new AccessService([
     new GooglePlayAccessService(loadVerifiedGooglePlayGrant),
+    { source: 'testing', getCurrentGrant: loadTestingGrant },
     {
       source: 'trial',
       getCurrentGrant: () => loadStandaloneGrant('trial'),

@@ -17,6 +17,7 @@ import FastImage from 'react-native-fast-image';
 
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import { useGlobalContext } from '../../context/GlobalContext';
+import { trackTestingEvent } from '../../services/testingManagement';
 
 import {
   insertData,
@@ -165,6 +166,11 @@ const LiveChannelRow = memo(
 );
 
 const LiveScreen: React.FC = () => {
+  useFocusEffect(useCallback(() => {
+    void trackTestingEvent('live_category_opened');
+    return undefined;
+  }, []));
+
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList, 'Live'>>();
 

@@ -421,6 +421,16 @@ const SettingsScreen: React.FC = () => {
                 maxWidth: wide ? 900 : width - spacing.xl * 2,
               },
             ]}>
+            <TouchableOpacity style={[styles.card,{width:cardWidth}]} onPress={() => (navigation as any).navigate('TestingFeedback')} activeOpacity={0.85}>
+              <View style={[styles.cardTopBar]} />
+              <View style={styles.cardInner}>
+                <View style={{flex:1}}>
+                  <Text style={styles.cardTitle}>Testing Feedback</Text>
+                  <Text style={styles.cardSubtitle}>Report problems to the VeloTV testing team</Text>
+                </View>
+                {!layout.isTV && <UiIcon name="arrow" size={18} color={colors.textTertiary}/>}
+              </View>
+            </TouchableOpacity>
             {SETTINGS.map((item, index) => {
               const focused = layout.isTV && !openModal && focusedIndex === index;
 

@@ -28,6 +28,7 @@ import { asPlaylist, emptyCatalog, loadActivity, loadCatalog, playlistKey } from
 import { readPlaylistCache, writePlaylistCache } from '../utils/playlistCache';
 import { loadProviderIdentity, restoreProviderLogin, verifyProviderLogin } from '../services/providerLogin';
 import { evaluateAccess } from '../services/access/appAccess';
+import { initializeTestingTracking, trackTestingEvent, syncTestingDemoPlaylist } from '../services/testingManagement';
 
 const sessionKey = '@velotv/active_playlist_v1';
 const legacyCatalogKey = '@uiplayer_main_data_profile_key';
@@ -223,6 +224,7 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
         })),
       };
       applyCatalog(data);
+      void trackTestingEvent('playlist_loaded', { source: item.standalone ? 'standalone' : 'provider' });
       cacheWrite.current = cacheWrite.current.then(() => current()
         ? writePlaylistCache(key, revision, item.standalone ? catalog : data)
         : undefined).catch(() => undefined);
@@ -354,6 +356,32 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
   }, [refreshProvider]);
 
   useEffect(() => {
+    if (isAppReady) {
+      void initializeTestingTracking().then(() => refreshAccess()).catch(() => undefined);
+    }
+  }, [isAppReady, refreshAccess]);
+
+  useEffect(() => {
+    if (!isAppReady) return;
+    const hasTestingGrant = access?.grants.some(grant => grant.source === 'testing') ?? false;
+    const hasCommercialGrant = access?.grants.some(grant => grant.source === 'provider' || grant.source === 'google_play') ?? false;
+    let cancelled = false;
+    void syncTestingDemoPlaylist(hasTestingGrant && !hasCommercialGrant).then(async demo => {
+      if (cancelled) return;
+      if (demo === false && activeProfile.current?.standalone?.id.startsWith('velotv_testing_demo_')) {
+        const { getActiveStandalonePlaylist } = await import('../utils/standaloneStorage');
+        const fallback = await getActiveStandalonePlaylist();
+        await selectPlaylist(fallback ? asPlaylist(fallback) : null);
+        return;
+      }
+      if (!demo || !hasTestingGrant || hasCommercialGrant) return;
+      const item = asPlaylist(demo as any);
+      if (activeProfile.current?.standalone?.id !== demo.id || activeProfile.current?.standalone?.updatedAt !== demo.updatedAt) await selectPlaylist(item);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isAppReady, access, selectPlaylist]);
+
+  useEffect(() => {
     if (!isAppReady || !profile) {
       ++loadSequence.current;
       setCatalogLoading(false);
@@ -376,13 +404,16 @@ export const GlobalProvider: FC<GlobalProviderProps> = ({
     };
     const interval = setInterval(update, 60 * 1000);
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') update();
+      if (state === 'active') {
+        void initializeTestingTracking().then(() => refreshAccess()).catch(() => undefined);
+        update();
+      }
     });
     return () => {
       clearInterval(interval);
       subscription.remove();
     };
-  }, [deviceInfo.androidId, isAppReady, providerLogin, refreshProvider]);
+  }, [deviceInfo.androidId, isAppReady, providerLogin, refreshProvider, refreshAccess]);
 
   // --------------------------------------------------
   // DEVICE IDENTITY
