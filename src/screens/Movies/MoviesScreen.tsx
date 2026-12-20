@@ -21,6 +21,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import LinearGradient from 'react-native-linear-gradient';
 
 import { useGlobalContext } from '../../context/GlobalContext';
+import { trackTestingEvent } from '../../services/testingManagement';
 import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
@@ -43,6 +44,10 @@ type MoviesScreenNavigationProp = NativeStackNavigationProp<
 // type FocusZone = 'sidebar' | 'grid';
 
 const MoviesScreen: React.FC = () => {
+  useFocusEffect(useCallback(() => {
+    void trackTestingEvent('movies_category_opened');
+    return undefined;
+  }, []));
   const navigation = useNavigation<MoviesScreenNavigationProp>();
   const isScreenFocused = useIsFocused();
 

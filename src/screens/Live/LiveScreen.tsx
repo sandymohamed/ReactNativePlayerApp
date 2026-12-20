@@ -17,6 +17,7 @@ import FastImage from 'react-native-fast-image';
 
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import { useGlobalContext } from '../../context/GlobalContext';
+import { trackTestingEvent } from '../../services/testingManagement';
 
 import {
   insertData,
@@ -40,6 +41,11 @@ import LiveEmbeddedPlayer from '../../components/LiveEmbeddedPlayer';
 import { useAppAlert } from '../../components/AppAlert';
 import BackButton from '../../components/BackButton';
 import { useLandscapeLayout } from '../../utils/layout';
+
+useFocusEffect(useCallback(() => {
+  void trackTestingEvent('live_category_opened');
+  return undefined;
+}, []));
 
 const ROW_HEIGHT = 56;
 const LOGO_SIZE = 36;
