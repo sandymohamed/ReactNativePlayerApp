@@ -27,6 +27,7 @@ import { spacing, borderRadius } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import { useTVEventHandler } from '../../hooks/useTVEventHandler';
 import { useGlobalContext } from '../../context/GlobalContext';
+import { trackTestingEvent } from '../../services/testingManagement';
 import { generateurlplayer, insertDatarecent } from '../../utils/constants';
 import { Episode } from '../../models/model';
 import {
@@ -799,6 +800,7 @@ const PlayerScreen: React.FC = () => {
           setLoading(false);
           setBuffering(false);
           setError(null);
+          void trackTestingEvent(type === 'live' ? 'live_playback_started' : type === 'movie' ? 'movie_playback_started' : 'episode_playback_started', { content_type: type });
 
           updateKnownDuration(data.duration);
           updateKnownDuration(data.seekableDuration);
@@ -843,6 +845,7 @@ const PlayerScreen: React.FC = () => {
           }
         }}
         onError={(event: NativePlaybackError) => {
+          void trackTestingEvent('playback_error', { content_type: type });
           const message = playbackErrorMessage(event);
           setLoading(false);
           setBuffering(false);
@@ -939,6 +942,7 @@ const PlayerScreen: React.FC = () => {
           void savePosition();
         }}
         onEnd={() => {
+          void trackTestingEvent('playback_completed', { content_type: type });
           if (!isLive) {
             setPaused(true);
             setShowControls(true);
