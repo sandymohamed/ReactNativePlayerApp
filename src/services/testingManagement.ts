@@ -176,7 +176,7 @@ export async function syncTestingDemoPlaylist(activate = true) {
     m3uUrl: typeof value.m3uUrl === 'string' ? value.m3uUrl : undefined,
     createdAt: existing?.createdAt ?? Date.now(),
     updatedAt: Number(status.demo_playlist?.version ?? 1),
-    isActive: true,
+    isActive: activate ? true : Boolean(existing?.isActive),
   };
   const next = [...playlists.filter(item => item.id !== id), playlist];
   if (!(await saveStandalonePlaylists(next))) return null;
