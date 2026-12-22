@@ -125,7 +125,15 @@ const DeviceInfoScreen: React.FC = () => {
     setIsRefreshing(true);
 
     try {
+      // The legacy device-login endpoint also registers a first-time Android
+      // device in the new database. Keep this step before entitlement checks.
       await refreshProvider();
+
+      // A failed first-launch trial request is throttled for five minutes by
+      // the entitlement service. An explicit user refresh must bypass that
+      // throttle so registration/trial can recover as soon as the API is ready.
+      await loadStandaloneGrant('trial', true);
+      await refreshAccess();
     } catch (error) {
       showAlert({
         type: 'warning',
@@ -133,12 +141,12 @@ const DeviceInfoScreen: React.FC = () => {
         message:
           error instanceof Error
             ? error.message
-            : 'Could not verify this device.',
+            : 'Could not register this device or verify its access.',
       });
     } finally {
       setIsRefreshing(false);
     }
-  }, [isRefreshing, refreshProvider, showAlert]);
+  }, [isRefreshing, refreshProvider, refreshAccess, showAlert]);
 
   const handleBilling = async (purchase: boolean) => {
     if (isBilling) return;
