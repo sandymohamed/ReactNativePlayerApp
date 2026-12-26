@@ -125,13 +125,13 @@ const DeviceInfoScreen: React.FC = () => {
     setIsRefreshing(true);
 
     try {
-      // The legacy device-login endpoint also registers a first-time Android
-      // device in the new database. Keep this step before entitlement checks.
-      await refreshProvider();
+      // Provider verification and standalone trial are independent access
+      // paths. A device that is not yet known to the provider must still be
+      // allowed to request its one-time standalone trial.
+      await refreshProvider().catch(() => null);
 
-      // A failed first-launch trial request is throttled for five minutes by
-      // the entitlement service. An explicit user refresh must bypass that
-      // throttle so registration/trial can recover as soon as the API is ready.
+      // Explicit refresh bypasses the five-minute retry throttle after a
+      // failed first-launch trial request.
       await loadStandaloneGrant('trial', true);
       await refreshAccess();
     } catch (error) {
