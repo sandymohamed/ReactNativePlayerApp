@@ -1,16 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
 
 import {
+  Platform,
   View,
   Text,
   StyleSheet,
   ScrollView,
   Pressable,
   ActivityIndicator,
-  Clipboard,
   useWindowDimensions,
 } from 'react-native';
-
+import Clipboard from '@react-native-clipboard/clipboard';
 import {
   isPlayConfigured,
   loadStandaloneGrant,
@@ -27,6 +27,9 @@ import { typography } from '../../theme/typography';
 import { useResponsive } from '../../theme';
 
 import { useAppAlert } from '../../components/AppAlert';
+import {formatDate} from '../../utils/formatDate';
+
+
 
 const DeviceInfoScreen: React.FC = () => {
   const { width, height } = useWindowDimensions();
@@ -40,6 +43,10 @@ const DeviceInfoScreen: React.FC = () => {
   const [copied, setCopied] = useState('');
 
   const copyValue = (value: string) => {
+    if (Platform.isTV || !value) {
+      return;
+    }
+
     Clipboard.setString(value);
     setCopied(value);
   };
@@ -100,7 +107,9 @@ const DeviceInfoScreen: React.FC = () => {
     return hasProviderGrant ? colors.success : colors.warning;
   }, [hasProviderGrant, providerLogin, providerStatus]);
 
-  const providerExpiry = providerLogin?.ExipiredAt || '—';
+  console.log('providerLogin', providerLogin);
+  // const providerExpiry = providerLogin?.ExipiredAt || '—';
+  const providerExpiry = formatDate(providerLogin?.ExipiredAt);
 
   const providerPlaylistCount = providerLogin?.playlist?.length || 0;
 
@@ -116,7 +125,15 @@ const DeviceInfoScreen: React.FC = () => {
     setIsRefreshing(true);
 
     try {
-      await refreshProvider();
+      // Provider verification and standalone trial are independent access
+      // paths. A device that is not yet known to the provider must still be
+      // allowed to request its one-time standalone trial.
+      await refreshProvider().catch(() => null);
+
+      // Explicit refresh bypasses the five-minute retry throttle after a
+      // failed first-launch trial request.
+      await loadStandaloneGrant('trial', true);
+      await refreshAccess();
     } catch (error) {
       showAlert({
         type: 'warning',
@@ -124,12 +141,12 @@ const DeviceInfoScreen: React.FC = () => {
         message:
           error instanceof Error
             ? error.message
-            : 'Could not verify this device.',
+            : 'Could not register this device or verify its access.',
       });
     } finally {
       setIsRefreshing(false);
     }
-  }, [isRefreshing, refreshProvider, showAlert]);
+  }, [isRefreshing, refreshProvider, refreshAccess, showAlert]);
 
   const handleBilling = async (purchase: boolean) => {
     if (isBilling) return;
@@ -405,7 +422,7 @@ const DeviceInfoScreen: React.FC = () => {
               </View>
 
               <Pressable
-                focusable
+                focusable={Platform.isTV}
                 accessibilityRole="button"
                 disabled={isRefreshing}
                 onPress={handleRefresh}
@@ -440,30 +457,32 @@ const DeviceInfoScreen: React.FC = () => {
               </View>
 
               <View style={styles.detailsGrid}>
-                {identifier ? (
+                {identifier && !Platform.isTV ? (
                   <Pressable
-                    focusable
                     accessibilityRole="button"
                     accessibilityLabel={`Copy ${identifierLabel} ${identifier}`}
                     onPress={() => copyValue(identifier)}
-                    style={({ focused, pressed }) => [
+                    style={({ pressed }) => [
                       styles.detailItem,
                       localStyles.copyItem,
-                      (focused || pressed) && localStyles.focused,
+                      pressed && localStyles.focused,
                     ]}>
                     <Text style={styles.detailLabel}>{identifierLabel}</Text>
+
                     <Text style={styles.detailValue}>{identifier}</Text>
+
                     <Text
                       accessibilityLiveRegion="polite"
                       style={localStyles.link}>
                       {copied === identifier
                         ? 'Copied'
-                        : 'Copy ' + identifierLabel}
+                        : `Copy ${identifierLabel}`}
                     </Text>
                   </Pressable>
                 ) : (
-                  renderDetail(identifierLabel, 'Unavailable')
+                  renderDetail(identifierLabel, identifier || 'Unavailable')
                 )}
+
                 {renderDetail('App Version', deviceVersion)}
                 {renderDetail('Device Type', deviceType ?? '—')}
               </View>
@@ -555,7 +574,7 @@ const DeviceInfoScreen: React.FC = () => {
                 )}
                 {isPlayConfigured && !playGrant && (
                   <Pressable
-                    focusable
+                    focusable={Platform.isTV}
                     accessibilityRole="button"
                     disabled={isBilling}
                     style={({ focused }) => [
@@ -570,7 +589,7 @@ const DeviceInfoScreen: React.FC = () => {
                 )}
                 {isPlayConfigured && (
                   <Pressable
-                    focusable
+                    focusable={Platform.isTV}
                     accessibilityRole="button"
                     disabled={isBilling}
                     style={({ focused }) => [

@@ -17,6 +17,7 @@ import { colors, typography, spacing, borderRadius } from '../theme';
 interface DetailHeroProps {
   title: string;
   artwork?: string;
+  backdrop?: string;
   synopsis?: string;
   metadata: Array<string | undefined>;
   actions: React.ReactNode;
@@ -36,7 +37,7 @@ export function DetailAction({
 }) {
   return (
     <Pressable
-      focusable
+      focusable={Platform.isTV}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
@@ -53,22 +54,28 @@ export function DetailAction({
 export default function DetailHero({
   title,
   artwork,
+  backdrop,
   synopsis,
   metadata,
   actions,
   children,
 }: DetailHeroProps) {
   const { width } = useWindowDimensions();
-  const posterWidth = Math.min(width * 0.25, Platform.isTV ? 270 : 185);
+  const posterWidth = Math.min(width * (Platform.isTV ? .25 : .34), Platform.isTV ? 270 : 185);
+  const backgroundArt = backdrop || artwork;
+  const portrait = !Platform.isTV && width < 600;
   const visibleMeta = metadata.filter(Boolean);
   const svg = artwork?.split('?')[0].toLowerCase().endsWith('.svg');
   return (
     <LinearGradient colors={colors.gradients.dark} style={styles.screen}>
+      {backgroundArt && !backgroundArt.split('?')[0].toLowerCase().endsWith('.svg') ? (
+        <View pointerEvents="none" style={styles.backdrop}><FastImage source={{ uri: backgroundArt }} style={StyleSheet.absoluteFill} resizeMode={FastImage.resizeMode.cover}/><LinearGradient colors={[colors.overlayLight, colors.background]} style={StyleSheet.absoluteFill}/></View>
+      ) : null}
       <View style={styles.toolbar}>
         <BackButton />
       </View>
       <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.hero}>
+        <View style={[styles.hero, portrait && { flexDirection: 'column' }]}>
           {artwork ? (
             <View
               style={[
@@ -118,6 +125,7 @@ export default function DetailHero({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: 340 },
   toolbar: {
     alignItems: 'flex-start',
     paddingHorizontal: spacing.lg,

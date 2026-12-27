@@ -22,6 +22,7 @@ import { spacing, borderRadius } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import { useTVEventHandler } from '../../hooks/useTVEventHandler';
 import { useGlobalContext } from '../../context/GlobalContext';
+import { trackTestingEvent } from '../../services/testingManagement';
 import { generateurlplayer, insertDatarecent } from '../../utils/constants';
 import { Episode } from '../../models/model';
 import {
@@ -32,7 +33,7 @@ import {
 } from '../../utils/storage';
 
 const { width, height } = Dimensions.get('window');
-const CONTROLS_HIDE_DELAY = 1000;
+const CONTROLS_HIDE_DELAY = 3500;
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -80,6 +81,8 @@ const PlayerScreen: React.FC = () => {
   const currentTimeRef = useRef(0);
   const durationRef = useRef(0);
   const resumeHandledRef = useRef(false);
+  const restoringRef = useRef(false);
+  const pendingSeekRef = useRef<{target:number; at:number}|null>(null);
   const lastSaveTimeRef = useRef(0);
   const recentRecorded = useRef<string | null>(null);
   const controlsTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -393,11 +396,12 @@ const PlayerScreen: React.FC = () => {
       const newTime = Math.max(
         0,
         Math.min(
-          durationRef.current || duration,
+          durationRef.current || duration || Infinity,
           currentTimeRef.current + offset,
         ),
       );
 
+      pendingSeekRef.current = {target:newTime, at:Date.now()};
       videoRef.current.seek(newTime);
       currentTimeRef.current = newTime;
       setCurrentTime(newTime);
@@ -541,13 +545,15 @@ const PlayerScreen: React.FC = () => {
           bufferForPlaybackAfterRebufferMs: isLive ? 1000 : 5000,
         }}
         onLoad={async (data: any) => {
+          restoringRef.current = true;
           setLoading(false);
           setBuffering(false);
           setError(null);
-
-          if (data.duration && data.duration > 0) {
-            setDuration(data.duration);
-            durationRef.current = data.duration;
+          void trackTestingEvent(type === 'live' ? 'live_playback_started' : type === 'movie' ? 'movie_playback_started' : 'episode_playback_started', { content_type: type });
+          const known = Math.max(Number(data.duration)||0, Number(data.seekableDuration)||0);
+          if (Number.isFinite(known) && known > 0) {
+            setDuration(known);
+            durationRef.current = known;
           }
 
           await restorePlaybackPosition();
@@ -556,14 +562,15 @@ const PlayerScreen: React.FC = () => {
 
           if (
             savedPosition > 0 &&
-            data.duration &&
-            savedPosition < data.duration - 5 &&
+            (durationRef.current <= 0 || savedPosition < durationRef.current - 5) &&
             videoRef.current
           ) {
+            pendingSeekRef.current = {target:savedPosition, at:Date.now()};
             videoRef.current.seek(savedPosition);
             currentTimeRef.current = savedPosition;
             setCurrentTime(savedPosition);
           }
+          restoringRef.current = false;
         }}
         onLoadStart={() => {
           setLoading(true);
@@ -578,6 +585,7 @@ const PlayerScreen: React.FC = () => {
           }
         }}
         onError={(event: NativePlaybackError) => {
+          void trackTestingEvent('playback_error', { content_type: type });
           const message = playbackErrorMessage(event);
           setLoading(false);
           setBuffering(false);
@@ -587,6 +595,10 @@ const PlayerScreen: React.FC = () => {
           clearControlsTimeout();
         }}
         onProgress={(data: any) => {
+          if (restoringRef.current) return;
+          const pending = pendingSeekRef.current;
+          if (pending && Math.abs(data.currentTime-pending.target)>2 && Date.now()-pending.at<7000) return;
+          pendingSeekRef.current = null;
           setCurrentTime(data.currentTime);
           currentTimeRef.current = data.currentTime;
 
@@ -595,8 +607,8 @@ const PlayerScreen: React.FC = () => {
             data.seekableDuration > 0 &&
             !isLive
           ) {
-            setDuration(data.seekableDuration);
-            durationRef.current = data.seekableDuration;
+            durationRef.current = Math.max(durationRef.current, data.seekableDuration);
+            setDuration(durationRef.current);
           }
 
           if (isLive || !resumeHandledRef.current || !streamId) {
@@ -613,6 +625,7 @@ const PlayerScreen: React.FC = () => {
           void saveCurrentPlaybackPosition();
         }}
         onEnd={() => {
+          void trackTestingEvent('playback_completed', { content_type: type });
           if (isLive) {
             return;
           }
@@ -724,7 +737,7 @@ const PlayerScreen: React.FC = () => {
                   />
                 </View>
 
-                <Text style={styles.timeText}>{formatTime(duration)}</Text>
+                <Text style={styles.timeText}>{duration > 0 ? formatTime(duration) : "--:--"}</Text>
               </View>
             ) : (
               <View style={styles.progressRow}>

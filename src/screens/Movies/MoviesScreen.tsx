@@ -21,6 +21,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import LinearGradient from 'react-native-linear-gradient';
 
 import { useGlobalContext } from '../../context/GlobalContext';
+import { trackTestingEvent } from '../../services/testingManagement';
 import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
@@ -43,6 +44,10 @@ type MoviesScreenNavigationProp = NativeStackNavigationProp<
 // type FocusZone = 'sidebar' | 'grid';
 
 const MoviesScreen: React.FC = () => {
+  useFocusEffect(useCallback(() => {
+    void trackTestingEvent('movies_category_opened');
+    return undefined;
+  }, []));
   const navigation = useNavigation<MoviesScreenNavigationProp>();
   const isScreenFocused = useIsFocused();
 
@@ -50,6 +55,7 @@ const MoviesScreen: React.FC = () => {
     useGlobalContext();
 
   const layout = useLandscapeLayout();
+  const [tvBodyHeight, setTVBodyHeight] = useState(0);
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
@@ -193,7 +199,7 @@ const MoviesScreen: React.FC = () => {
 
   const cardStyle = useMemo(
     () => ({ width: cardWidth, margin: layout.isTV ? spacing.xs : 0 }),
-    [cardWidth],
+    [cardWidth, layout.isTV],
   );
   // Render movie
   const renderItem = useCallback(
@@ -239,7 +245,13 @@ const MoviesScreen: React.FC = () => {
           </Text>
         </View>
 
-        <View style={styles.body}>
+        <View
+          style={[styles.body, !layout.isTV && {flexDirection: 'column'}]}
+          onLayout={layout.isTV ? event => {
+            const height = event.nativeEvent.layout.height;
+            setTVBodyHeight(previous => previous === height ? previous : height);
+          } : undefined}>
+          <View style={layout.isTV ? [styles.sidebar, {width: sidebarWidth}] : styles.mobileSidebar}>
           <CategorySidebar
             title="Categories"
             categories={categories}
@@ -248,15 +260,24 @@ const MoviesScreen: React.FC = () => {
             // onFocusChange={handleSidebarFocus}
             sidebarWidth={{ width: sidebarWidth }}
           />
+          </View>
 
-          <View style={styles.content}>
-            <TVFocusGuideView autoFocus style={styles.focusGuide}>
+          <View
+            style={[
+              styles.content,
+              layout.isTV && [styles.tvContent, {width: layout.contentWidth, height: tvBodyHeight}],
+            ]}>
+            {(!layout.isTV || tvBodyHeight > 0) && (
+            <TVFocusGuideView
+              autoFocus={layout.isTV}
+              style={layout.isTV ? [styles.tvFocusGuide, {width: layout.contentWidth, height: tvBodyHeight}] : styles.focusGuide}>
               <FlatList
+                style={layout.isTV ? [styles.tvGridList, {width: layout.contentWidth, height: tvBodyHeight}] : styles.gridList}
                 data={filteredList}
                 renderItem={renderItem}
                 keyExtractor={item => String(item.stream_id)}
                 numColumns={numColumns}
-                contentContainerStyle={styles.list}
+                contentContainerStyle={layout.isTV ? [styles.list, {paddingHorizontal: spacing.xs}] : styles.list}
                 columnWrapperStyle={
                   numColumns > 1 ? { gap: gridGap } : undefined
                 }
@@ -267,6 +288,7 @@ const MoviesScreen: React.FC = () => {
                 removeClippedSubviews={false}
               />
             </TVFocusGuideView>
+            )}
           </View>
         </View>
       </LinearGradient>
@@ -293,7 +315,10 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
+    flexShrink: 0,
+    zIndex: 1,
+    backgroundColor: colors.background,
     justifyContent: 'space-between',
     paddingHorizontal: spacing.xs,
   },
@@ -313,19 +338,50 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     flexDirection: 'row',
+    minHeight: 0,
+    overflow: 'hidden',
     padding: 0,
+  },
+  sidebar: {
+    flexShrink: 0,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  mobileSidebar: {
+    flexShrink: 0,
   },
   content: {
     flex: 1,
-    paddingBottom: spacing.xxl,
-    alignItems: 'center',
+    minHeight: 0,
+    minWidth: 0,
+    overflow: 'hidden',
     padding: 0,
+  },
+  tvContent: {
+    flex: 0,
+    flexShrink: 0,
+    alignSelf: 'flex-start',
+    overflow: 'visible',
+  },
+  tvFocusGuide: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  tvGridList: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   focusGuide: {
     width: '100%',
     padding: 0,
     flex: 1,
-    alignItems: 'center',
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  gridList: {
+    flex: 1,
+    width: '100%',
+    minHeight: 0,
   },
   list: {
     width: '100%',

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import UiIcon from './UiIcon';
 import { useNavigation } from '@react-navigation/native';
 import { colors, typography, spacing, borderRadius } from '../theme';
 
@@ -12,17 +13,17 @@ export default function BackButton({ onPress, compact }: BackButtonProps) {
   const navigation = useNavigation();
   return (
     <Pressable
-      focusable
+      focusable={Platform.isTV}
       accessibilityRole="button"
       accessibilityLabel="Back"
       onPress={onPress ?? (() => navigation.goBack())}
       style={({ focused, pressed }) => [
         styles.button,
-        compact && styles.compact,
+        (compact || !Platform.isTV) && styles.compact,
         (focused || pressed) && styles.active,
       ]}>
-      <Text style={styles.arrow}>‹</Text>
-      {!compact && <Text style={styles.label}>Back</Text>}
+      <UiIcon name="back"/>
+      {!compact && Platform.isTV && <Text style={styles.label}>Back</Text>}
     </Pressable>
   );
 }

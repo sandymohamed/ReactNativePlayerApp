@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Pressable,
+  Platform,
   Text,
   StyleSheet,
   ActivityIndicator,
@@ -60,7 +61,7 @@ const Button: React.FC<ButtonProps> = ({
 
   return (
     <Pressable
-      focusable
+      focusable={Platform.isTV && focusable}
       onPress={onPress}
       onFocus={handleFocus}
       onBlur={handleBlur}
@@ -72,7 +73,7 @@ const Button: React.FC<ButtonProps> = ({
         isPrimary ? styles.primaryButton : variantStyles[variant],
         disabled && styles.disabled,
         style,
-        focused && styles.focused,
+        Platform.isTV && focused && styles.focused,
       ]}
     >
       {isPrimary && (

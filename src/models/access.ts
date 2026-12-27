@@ -1,10 +1,11 @@
-export type AccessSource = 'provider' | 'google_play' | 'trial';
+export type AccessSource = 'provider' | 'google_play' | 'trial' | 'testing';
 
 export type AccessPlan =
   | 'provider_activation'
   | 'seven_day_trial'
   | 'monthly'
-  | 'yearly';
+  | 'yearly'
+  | 'testing_campaign';
 
 export type AccessGrantStatus =
   | 'active'

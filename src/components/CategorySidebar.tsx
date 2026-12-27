@@ -7,6 +7,7 @@ import {
   Pressable,
   type ListRenderItemInfo,
   FlatList,
+  Platform,
   StyleProp,
   ViewStyle,
 } from 'react-native';
@@ -36,7 +37,7 @@ const CategoryRow: React.FC<CategoryRowProps> = memo(
     // const [nativeFocused, setNativeFocused] = useState(false);
 
     const handleFocus = useCallback(() => {
-      onFocusChange?.(index);
+      if (Platform.isTV) onFocusChange?.(index);
     }, [index, onFocusChange]);
 
     // const handleFocus = useCallback(() => {
@@ -54,7 +55,7 @@ const CategoryRow: React.FC<CategoryRowProps> = memo(
 
     return (
       <Pressable
-        focusable
+        focusable={Platform.isTV}
         style={({ focused }) => ({
           ...styles.item,
           backgroundColor: focused
@@ -137,6 +138,7 @@ const CategorySidebar: React.FC<CategorySidebarProps> = ({
     [selectedId, onSelect, handleRowFocus],
   );
 
+  if (!layout.isTV) return <View style={{height:48, backgroundColor:colors.background}}><FlatList horizontal data={categories} keyExtractor={item=>String(item.category_id)} showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal:8,alignItems:'center',gap:6}} renderItem={({item})=><Pressable accessibilityRole="button" accessibilityState={{selected:selectedId===item.category_id}} onPress={()=>onSelect(item.category_id)} style={{paddingHorizontal:12,paddingVertical:8,borderRadius:16,backgroundColor:selectedId===item.category_id?colors.primaryDark:colors.backgroundCard}}><Text numberOfLines={1} style={{color:colors.text,fontSize:12,maxWidth:220}}>{item.category_name}</Text></Pressable>}/></View>;
   return (
     <View style={[sidebarWidth, styles.container, { height: layout.height }]}>
       <Text style={styles.title}>{title}</Text>

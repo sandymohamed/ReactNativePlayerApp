@@ -526,7 +526,7 @@ export default function EditPlaylistScreen() {
           <Pressable
             focusable={!isEditing}
             accessible={!isEditing}
-            hasTVPreferredFocus={!isEditing && returnFocusTo === label}
+            hasTVPreferredFocus={isTV && !isEditing && returnFocusTo === label}
             accessibilityRole="button"
             accessibilityLabel={label}
             accessibilityHint="Press OK to edit"
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
 
   backText: {
     color: COLORS.text,
-    fontSize: 34,
+    fontSize: Platform.isTV ? 34 : 20,
     lineHeight: 38,
   },
 
@@ -767,7 +767,7 @@ const styles = StyleSheet.create({
 
   title: {
     color: COLORS.text,
-    fontSize: 28,
+    fontSize: Platform.isTV ? 28 : 20,
     fontWeight: '700',
   },
 
@@ -972,7 +972,7 @@ const styles = StyleSheet.create({
 
   errorTitle: {
     color: COLORS.text,
-    fontSize: 24,
+    fontSize: Platform.isTV ? 24 : 20,
     fontWeight: '700',
     marginBottom: 12,
   },

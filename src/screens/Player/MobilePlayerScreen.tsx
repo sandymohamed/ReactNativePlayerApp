@@ -9,10 +9,9 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  Dimensions,
+  useWindowDimensions,
   ActivityIndicator,
   BackHandler,
-  Alert,
 } from 'react-native';
 
 import {
@@ -28,6 +27,7 @@ import { spacing, borderRadius } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import { useTVEventHandler } from '../../hooks/useTVEventHandler';
 import { useGlobalContext } from '../../context/GlobalContext';
+import { trackTestingEvent } from '../../services/testingManagement';
 import { generateurlplayer, insertDatarecent } from '../../utils/constants';
 import { Episode } from '../../models/model';
 import {
@@ -37,7 +37,7 @@ import {
   storeVideoPositions,
 } from '../../utils/storage';
 
-const { width, height } = Dimensions.get('window');
+
 
 // Android TV's native View dispatches focus events, which the base ViewProps omit.
 const FocusableTimeline = View as React.ComponentType<
@@ -48,13 +48,14 @@ const FocusableTimeline = View as React.ComponentType<
 >;
 
 const PlayerScreen: React.FC = () => {
+  const {width} = useWindowDimensions();
   const navigation = useNavigation();
   const route = useRoute();
 
   const { url, title, type, streamId, seriesId, resumeFromSaved } =
     route.params as any;
 
-  console.log('url:', url);
+
   const {
     profile,
     serie,
@@ -115,8 +116,7 @@ const PlayerScreen: React.FC = () => {
 
   const isLive = type === 'live';
 
-  console.log("videoRef:",videoRef)
-  console.log("durationRef:",durationRef)
+
   // ------------------------------------------------------------
   // Controls timeout
   // ------------------------------------------------------------
@@ -235,6 +235,8 @@ const PlayerScreen: React.FC = () => {
     if (isLive || !playerLoadedRef.current || !videoRef.current) return;
 
     const newTime = Math.max(0, currentTimeRef.current - 10);
+    pendingResumeTargetRef.current = newTime;
+    resumeSeekStartedAtRef.current = Date.now();
     videoRef.current.seek(newTime);
     currentTimeRef.current = newTime;
     setCurrentTime(newTime);
@@ -250,6 +252,8 @@ const PlayerScreen: React.FC = () => {
       ? Math.min(durationRef.current, nextTime)
       : nextTime;
 
+    pendingResumeTargetRef.current = newTime;
+    resumeSeekStartedAtRef.current = Date.now();
     videoRef.current.seek(newTime);
     currentTimeRef.current = newTime;
     setCurrentTime(newTime);
@@ -300,6 +304,8 @@ const PlayerScreen: React.FC = () => {
     seekFocusRef.current = false;
 
     if (videoRef.current && Number.isFinite(targetTime)) {
+      pendingResumeTargetRef.current = targetTime;
+      resumeSeekStartedAtRef.current = Date.now();
       videoRef.current.seek(targetTime);
       currentTimeRef.current = targetTime;
       setCurrentTime(targetTime);
@@ -556,6 +562,7 @@ const PlayerScreen: React.FC = () => {
         title: nextTitle,
         type: 'serie',
         streamId: String(nextStreamId),
+        seriesId,
       }),
     );
   };
@@ -610,6 +617,7 @@ const PlayerScreen: React.FC = () => {
         title: prevTitle,
         type: 'serie',
         streamId: String(prevStreamId),
+        seriesId,
       }),
     );
   };
@@ -792,6 +800,7 @@ const PlayerScreen: React.FC = () => {
           setLoading(false);
           setBuffering(false);
           setError(null);
+          void trackTestingEvent(type === 'live' ? 'live_playback_started' : type === 'movie' ? 'movie_playback_started' : 'episode_playback_started', { content_type: type });
 
           updateKnownDuration(data.duration);
           updateKnownDuration(data.seekableDuration);
@@ -822,6 +831,7 @@ const PlayerScreen: React.FC = () => {
           });
         }}
         onLoadStart={() => {
+          if (playerLoadedRef.current) resumePositionRef.current = currentTimeRef.current;
           playerLoadedRef.current = false;
           restoringPositionRef.current = false;
           setLoading(true);
@@ -835,6 +845,7 @@ const PlayerScreen: React.FC = () => {
           }
         }}
         onError={(event: NativePlaybackError) => {
+          void trackTestingEvent('playback_error', { content_type: type });
           const message = playbackErrorMessage(event);
           setLoading(false);
           setBuffering(false);
@@ -887,7 +898,7 @@ const PlayerScreen: React.FC = () => {
           lastSaveTimeRef.current = now;
 
           const position = data.currentTime;
-          const savedDuration = data.seekableDuration ?? durationRef.current;
+          const savedDuration = durationRef.current;
 
           if (position <= 0) {
             return;
@@ -931,22 +942,18 @@ const PlayerScreen: React.FC = () => {
           void savePosition();
         }}
         onEnd={() => {
+          void trackTestingEvent('playback_completed', { content_type: type });
           if (!isLive) {
             setPaused(true);
             setShowControls(true);
 
             if (hasNextEpisode) {
               setTimeout(() => {
-                Alert.alert(
-                  'DEBUG: handleNextEpisode called from onEnd',
-                  `Source: PlayerScreen.tsx → Video onEnd\nCurrent time: ${currentTime}\nHas next episode: ${hasNextEpisode}`,
-                );
                 handleNextEpisode();
               }, 2000);
             }
           }
         }}
-        seek={isLive ? undefined : undefined}
         /*
          * Important:
          * Disable native controls because we use our own
@@ -1110,8 +1117,8 @@ const PlayerScreen: React.FC = () => {
                     updateSeekFromTouch(event.nativeEvent.locationX);
                     commitSeek();
                   }}
-                  onResponderTerminate={() => commitSeek()}>
-                  <View style={styles.progressTrack}>
+                  onResponderTerminate={() => {isSeekingRef.current = false; setIsSeeking(false); showControlsTemporarily();}}>
+                  <View pointerEvents="none" style={styles.progressTrack}>
                     <View
                       style={[
                         styles.progressFill,

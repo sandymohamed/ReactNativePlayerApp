@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 
+import {useIsFocused} from '@react-navigation/native';
 import Video from 'react-native-video';
 import Svg, { Path } from 'react-native-svg';
 
@@ -42,6 +43,7 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
   onToggleFavorite,
 }) => {
   const { access, listLiveRecent, changeListLiveRecent } = useGlobalContext();
+  const screenFocused = useIsFocused();
   const isMobile = !Platform.isTV;
   const isCompact = isMobile && !isFullscreen;
   const lastVideoTap = useRef<number | null>(null);
@@ -123,7 +125,7 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
   ) => (
     <Pressable
       key={id}
-      focusable
+      focusable={Platform.isTV}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={id === 'favorite' ? { selected: isFavorite } : undefined}
@@ -179,7 +181,7 @@ const LiveEmbeddedPlayer: React.FC<Props> = ({
           source={videoSource}
           style={styles.video}
           resizeMode="contain"
-          paused={paused}
+          paused={paused || !screenFocused}
           playInBackground={false}
           playWhenInactive={false}
           onLoad={() => {

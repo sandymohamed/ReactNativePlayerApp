@@ -77,7 +77,7 @@
 
 
 
-import { Dimensions, PixelRatio } from 'react-native';
+import { Dimensions, PixelRatio, Platform } from 'react-native';
 
 const { width, height } = Dimensions.get('window');
 
@@ -86,7 +86,7 @@ const screenWidth = Math.min(width, height);
 type DeviceSize = 'mobile' | 'tablet' | 'large';
 
 const deviceSize: DeviceSize =
-  screenWidth < 600
+  Platform.isTV ? 'large' : screenWidth < 600
     ? 'mobile'
     : screenWidth < 900
       ? 'tablet'

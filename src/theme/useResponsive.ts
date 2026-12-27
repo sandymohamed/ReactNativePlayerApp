@@ -17,9 +17,7 @@ export const useResponsive = () => {
     ? 'tv'
     : shortSide < 600
       ? 'mobile'
-      : shortSide < 900
-        ? 'tablet'
-        : 'tv';
+      : 'tablet';
 
   const isMobile = deviceClass === 'mobile';
   const isTablet = deviceClass === 'tablet';
